@@ -189,15 +189,15 @@ namespace DungeonVisionBot
    Check(!AbyssOutsidePolicy.CanAccept(true,4,true,false),"clear screen blocks outside acceptance");
    Check(!AbyssOutsidePolicy.CanAccept(true,4,false,true),"touch prompt blocks outside acceptance");
    var waiting=new ScenarioEngine(){recruitmentClock=Stopwatch.StartNew()};
-   using(var ct=new CancellationTokenSource(40000))await waiting.WaitForAbyssRetryTransitionAsync(ct.Token);
+   using(var ct=new CancellationTokenSource(40000))await waiting.WaitForAbyssRetryTransitionAsync(Stopwatch.StartNew(), ct.Token);
    Check(waiting.recruitmentClock.Elapsed.TotalSeconds>=31 && waiting.flow==AbyssFlowState.CombatClearWait && waiting._input.Clicks==0,"recruitment beyond 30 seconds waits without clicks, then accepts combat");
    OcrRecognizer.Recruiting=false;
    var loadingWait=new ScenarioEngine(){recruitmentClock=Stopwatch.StartNew(),loading=true};
-   using(var ct=new CancellationTokenSource(40000))await loadingWait.WaitForAbyssRetryTransitionAsync(ct.Token);
+   using(var ct=new CancellationTokenSource(40000))await loadingWait.WaitForAbyssRetryTransitionAsync(Stopwatch.StartNew(), ct.Token);
    Check(loadingWait.recruitmentClock.Elapsed.TotalSeconds>=31 && loadingWait.flow==AbyssFlowState.CombatClearWait && loadingWait._input.Clicks==0,"loading without recruitment OCR beyond 30 seconds waits then accepts combat without clicks");
    var cancelled=new ScenarioEngine(){recruitmentClock=Stopwatch.StartNew(),loading=true};
    bool stopped=false;
-   using(var ct=new CancellationTokenSource(700)){try{await cancelled.WaitForAbyssRetryTransitionAsync(ct.Token);}catch(OperationCanceledException){stopped=true;}}
+   using(var ct=new CancellationTokenSource(700)){try{await cancelled.WaitForAbyssRetryTransitionAsync(Stopwatch.StartNew(), ct.Token);}catch(OperationCanceledException){stopped=true;}}
    Check(stopped && cancelled._input.Clicks==0 && cancelled.flow!=AbyssFlowState.CombatClearWait,"unknown loading remains cancellable and cannot imply combat");
    var e=new ScenarioEngine();e._detector.Hallucination=true;
    using(var frame=new Bitmap(800,1000))Check((await e.DetectAbyssLootAsync(frame,default)).Count==0,"production template winner cannot bypass protected-item gate");
