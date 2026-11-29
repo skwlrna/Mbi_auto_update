@@ -206,13 +206,19 @@ namespace DungeonVisionBot
    OcrRecognizer.Lines=Array.Empty<DetectionResult>();
    e=new ScenarioEngine(){_abyssLootCountedForCurrentResult=true};
    using(var ct=new CancellationTokenSource(15000))await e.RetryAbyssResultAsync(ct.Token);
-   Check(e._input.Clicks==1&&Stopwatch.GetElapsedTime(e.detectedAt,e._input.At).TotalMilliseconds>=4995,"production retry waits five seconds and clicks once");
+   double retryDelayMs=Stopwatch.GetElapsedTime(e.detectedAt,e._input.At).TotalMilliseconds;
+   Check(e._input.Clicks==1 && retryDelayMs>=740 && retryDelayMs<5000,
+    "Abyss retry observes the new settle and two-frame delay, then clicks once");
    e=new(){_abyssLootCountedForCurrentResult=true,disappear=true};
    using(var ct=new CancellationTokenSource(1800)){try{await e.RetryAbyssResultAsync(ct.Token);}catch(OperationCanceledException){}}
    Check(e._input.Clicks==0,"production retry does not click vanished button");
    e=new(){_abyssLootCountedForCurrentResult=true};
-   using(var ct=new CancellationTokenSource(600)){try{await e.RetryAbyssResultAsync(ct.Token);}catch(OperationCanceledException){}}
-   Check(e._input.Clicks==0,"production retry cancellation during five-second wait sends no click");
+   using(var ct=new CancellationTokenSource(5000))
+   {
+    e.Log+=line=>{if(line.Contains("전리품 확인 완료 · 다시 하기 버튼 재확인"))ct.Cancel();};
+    try{await e.RetryAbyssResultAsync(ct.Token);}catch(OperationCanceledException){}
+   }
+   Check(e.detectedAt!=0 && e._input.Clicks==0,"Abyss retry cancellation after result detection sends no click");
    var responses=new Queue<string>(new[]{"[]", "[{\"DisplayName\":\"허상의 마력석\",\"Count\":3,\"Location\":\"inventory\"}]", "[{\"DisplayName\":\"허상의 마력석\",\"Count\":3,\"Location\":\"inventory\"}]", "[{\"DisplayName\":\"허상의 마력석\",\"Count\":3,\"Location\":\"inventory\"}]"});
    e=new();e._inventoryLoot=new FishingAutomation.InventoryLootTracker(_=>Task.FromResult(FishingAutomation.MabinogiMobileCli.Parse("get_items",new(0,responses.Dequeue(),""))),new Dictionary<string,string>{{"h","허상의 마력석"}});
    await e.BeginInventoryLootRoundAsync(default);
