@@ -81,10 +81,10 @@ using (var stop = new CancellationTokenSource())
     var lookup = pendingLookup.GetItemsAsync(stop.Token);
     await lookupStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
     stop.Cancel();
-    bool cancelled = false;
+    bool lookupCancelled = false;
     try { await lookup.WaitAsync(TimeSpan.FromSeconds(5)); }
-    catch (OperationCanceledException) when (stop.IsCancellationRequested) { cancelled = true; }
-    Check(cancelled, "production stop did not cancel the pending inventory lookup");
+    catch (OperationCanceledException) when (stop.IsCancellationRequested) { lookupCancelled = true; }
+    Check(lookupCancelled, "production stop did not cancel the pending inventory lookup");
 }
 
 var wrappedStatus = MabinogiMobileCli.Parse("status", new(0,
