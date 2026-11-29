@@ -68,6 +68,25 @@ foreach (string bad in new[] { "", "\n달걀", new string('a', 257) })
     Check((await actionCli.GetGatherableItemsAsync(bad)).State == "blocked", "invalid filter reaches runner");
 Check(filteredCalls.Count == 1 && actionCalls.Count == 0, "filter queries never use action runner");
 
+using (var stop = new CancellationTokenSource())
+{
+    var lookupStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var pendingLookup = new MabinogiMobileCli(log, true, async (_, token) =>
+    {
+        lookupStarted.SetResult();
+        await Task.Delay(Timeout.Infinite, token);
+        throw new InvalidOperationException("Cancelled inventory lookup returned normally");
+    });
+
+    var lookup = pendingLookup.GetItemsAsync(stop.Token);
+    await lookupStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    stop.Cancel();
+    bool cancelled = false;
+    try { await lookup.WaitAsync(TimeSpan.FromSeconds(5)); }
+    catch (OperationCanceledException) when (stop.IsCancellationRequested) { cancelled = true; }
+    Check(cancelled, "production stop did not cancel the pending inventory lookup");
+}
+
 var wrappedStatus = MabinogiMobileCli.Parse("status", new(0,
     "{\"status\":\"accepted\",\"body\":\"{\\\"pipe\\\":\\\"connected\\\"}\"}", ""));
 Check(wrappedStatus.Success && wrappedStatus.Data!.Value.GetProperty("pipe").GetString() == "connected",
