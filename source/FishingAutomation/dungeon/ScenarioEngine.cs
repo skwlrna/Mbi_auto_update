@@ -1061,7 +1061,9 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
                 if (!found.Found)
                 {
                     abyssClearConsecutive = 0;
-                    // Await clear/rewards without speculative scene-skip clicks.
+                    if (!AbyssClearPairedEvidencePending &&
+                        await CheckMonitorsAsync(frame, ct, abyssPotionOnly: true))
+                        continue;
                 }
                 else
                 {
@@ -1771,12 +1773,19 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
             $"scene-outline:{bestRun}");
     }
 
-    private async Task<bool> CheckMonitorsAsync(Bitmap frame, CancellationToken ct)
+    private async Task<bool> CheckMonitorsAsync(
+        Bitmap frame, CancellationToken ct, bool abyssPotionOnly = false)
     {
         if (IsAbyss && (await DetectAbyssResultRetryAsync(frame, ct)).Found)
             return false;
         foreach (var m in _scenario.Monitors)
         {
+            if (abyssPotionOnly &&
+                (!string.Equals(m.Action, "escape", StringComparison.OrdinalIgnoreCase) ||
+                 !(string.Equals(m.Target, "abyss_potion_popup_title", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(m.Target, "abyss_popup_close", StringComparison.OrdinalIgnoreCase))))
+                continue;
+
             long now = Environment.TickCount64;
 
             if (_monitorLastAction.TryGetValue(m.Target, out var lastAction) &&
