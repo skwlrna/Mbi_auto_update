@@ -6,10 +6,13 @@ public sealed partial class MainForm
 {
     private string _craftingDisplay = "분류·품목·수량 선택";
 
-    private async Task StartCraftingAsync()
+    private async Task StartCraftingAsync(CancellationToken parentToken = default)
     {
         _starting = true;
         _cancelStart = false;
+        using var preparation = CancellationTokenSource.CreateLinkedTokenSource(parentToken);
+        _productionPreparationCts = preparation;
+        var prepareToken = preparation.Token;
         CraftingRestartSafetyJournal? restartJournal = null;
         bool journalTransferredToWorker = false;
         try
@@ -26,7 +29,7 @@ public sealed partial class MainForm
                 "get_activity", "get_inventory"
             };
             var capabilities = await CliAutomationGuards.EnsureCapabilitiesAsync(
-                _cli, requiredCommands, CancellationToken.None);
+                _cli, requiredCommands, prepareToken);
             if (capabilities.TryGetValue("execute_crafting", out var craftingCapability))
                 _log.Write("[제작] execute_crafting 설명/비용 조회만 수행 · " +
                     (craftingCapability.Description ?? "설명 없음") + " · " +
@@ -42,7 +45,7 @@ public sealed partial class MainForm
             foreach (var selectedPlan in selectedPlans)
             {
                 var exact = await craftingData.ExactAsync(
-                    selectedPlan.DisplayName, CancellationToken.None);
+                    selectedPlan.DisplayName, prepareToken);
                 var resolvedCategory = CraftingQueries.ResolveUiCategory(exact);
                 if (selectedPlan.Category != resolvedCategory)
                     _log.Write(
@@ -58,7 +61,7 @@ public sealed partial class MainForm
             }
             plan = queue[0];
 
-            var identity = await CliIdentityGuard.CaptureAsync(_cli, CancellationToken.None);
+            var identity = await CliIdentityGuard.CaptureAsync(_cli, prepareToken);
             if (_cancelStart || IsDisposed) return;
             _log.Write("[제작] 캐릭터 문맥 저장 · " + identity.Description);
 
@@ -114,7 +117,11 @@ public sealed partial class MainForm
             var settings = LoadJson<AppSettings>(
                 Path.Combine(AppContext.BaseDirectory, "dungeon", "config", "appsettings.json"));
             WindowTools.EnsureClientSizeAndTopRight(windows[0].Handle, 800, 1000);
-            await Task.Delay(500);
+            await Task.Delay(500, prepareToken);
+            if (_cancelStart || IsDisposed) return;
+
+            _productionBaseline = await craftingData.ItemCountAsync(plan.DisplayName, prepareToken);
+            prepareToken.ThrowIfCancellationRequested();
             if (_cancelStart || IsDisposed) return;
 
             var rawAlteringData = new AlteringCliData(_cli);
@@ -154,7 +161,6 @@ public sealed partial class MainForm
                 RefreshProductionDashboard();
             });
 
-            _productionBaseline = await craftingData.ItemCountAsync(plan.DisplayName, CancellationToken.None);
             _productionLastMode = "제작";
             _productionDisplayName = plan.DisplayName;
             _productionTargetQuantity = plan.TargetQuantity;
@@ -164,7 +170,7 @@ public sealed partial class MainForm
             RefreshProductionDashboard();
 
             _dungeonCts?.Dispose();
-            _dungeonCts = new CancellationTokenSource();
+            _dungeonCts = CancellationTokenSource.CreateLinkedTokenSource(parentToken);
             var token = _dungeonCts.Token;
             _activeMode = "제작";
             BeginCraftingTelegramStatus(queue);
@@ -390,6 +396,11 @@ public sealed partial class MainForm
             });
             journalTransferredToWorker = true;
         }
+        catch (OperationCanceledException) when (prepareToken.IsCancellationRequested)
+        {
+            _log.Write("[제작] 시작 준비 중 정지");
+            SetStatus("제작 정지", Blue);
+        }
         catch (Exception ex)
         {
             if (_craftingTelegramRunning)
@@ -403,6 +414,7 @@ public sealed partial class MainForm
         {
             if (!journalTransferredToWorker)
                 restartJournal?.Dispose();
+            _productionPreparationCts = null;
             _starting = false;
         }
     }

@@ -1247,7 +1247,8 @@ internal sealed class CraftingScreen : ICraftingScreen
                     "재료명 미확인 상태에서 자동채집 완료를 검증할 수 없습니다. " +
                     "퀘스트창을 임의로 다시 열지 않고 안전 정지합니다.");
 
-            await Task.Delay(1000, ct);
+            // Recheck a newly reached target on the next fresh CLI poll.
+            await Task.Delay(stableInventory == 1 ? 200 : 1000, ct);
         }
 
         if (!string.IsNullOrWhiteSpace(deficit.DisplayName))

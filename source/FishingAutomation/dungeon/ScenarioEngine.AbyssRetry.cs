@@ -330,8 +330,8 @@ internal sealed partial class ScenarioEngine
 
                 await PrepareInventoryLootRetryAsync(ct);
 
-                Log?.Invoke("[어비스] 다시 하기 인식 -> 5초 안정화 대기 후 버튼 재확인");
-                await RetryClickDelay.WaitAsync(ct);
+                Log?.Invoke("[어비스] 전리품 확인 완료 · 다시 하기 버튼 재확인");
+                await Task.Delay(Math.Max(500, _settings.PollIntervalMs), ct);
 
                 // Inventory queries can take time. Revalidate before sending input.
                 using var fresh = await CaptureGameWindowAsync(ct);
@@ -364,13 +364,14 @@ internal sealed partial class ScenarioEngine
                 Log?.Invoke($"[어비스] 결과 2회 재확인 + 초록 버튼 중앙 2회 검증 -> 고정좌표 다시 하기 1회 클릭 @ {click}");
                 DiagnosticObserveClick("abyss_result_retry_fixed", click);
                 _input.ClickClientPoint(_hwnd, click);
+                var retryClickTimer = Stopwatch.StartNew();
                 _inventoryNextRoundClicked = true;
                 _retryCompetitionConfirmationClicked = false;
                 AbyssTransitionTo(AbyssFlowState.RetryClicked, "가운데 다시 하기 클릭 완료");
-                await Task.Delay(Math.Max(700, _settings.ClickSettleMs), ct);
+                await Task.Delay(Math.Max(250, _settings.PollIntervalMs), ct);
                 AbyssTransitionTo(AbyssFlowState.Reentering, "다시 하기 클릭 후 결과 화면 이탈 대기");
                 ReportAbyssWait("재입장 확인 중", null);
-                await WaitForAbyssRetryTransitionAsync(ct);
+                await WaitForAbyssRetryTransitionAsync(retryClickTimer, ct);
                 return;
             }
             previous = retry;
@@ -406,12 +407,14 @@ internal sealed partial class ScenarioEngine
         return title.Found && notice.Found && titleRoi.Contains(title.Center) && noticeRoi.Contains(notice.Center);
     }
 
-    private async Task WaitForAbyssRetryTransitionAsync(CancellationToken ct)
+    private async Task WaitForAbyssRetryTransitionAsync(Stopwatch retryClickTimer, CancellationToken ct)
     {
         AbyssRequireState(AbyssFlowState.Reentering, "다시 하기 후 재입장 전환 확인");
 
         int gone = 0;
         int recruitmentFrames = 0;
+        int entryFrames = 0;
+        var entrySettleTime = TimeSpan.FromMilliseconds(Math.Max(700, _settings.ClickSettleMs));
         bool recruitmentConfirmed = false;
         var passiveWait = new AbyssPassiveWaitAdvisory();
         Log?.Invoke("[어비스] 재입장 대기 · 모집/로딩 시간 제한 없음 · 추가 클릭 없이 던전 내부 확인까지 대기");
@@ -432,6 +435,7 @@ internal sealed partial class ScenarioEngine
                     $"{quietFor.TotalMinutes:0}분 이상 대기 · 기존 무기한 대기/F10 취소 유지 · " +
                     "추가 클릭/재입장/입력권 이전 없음");
             }
+            bool entryCheckReady = retryClickTimer.Elapsed >= entrySettleTime;
             using var frame = await CaptureGameWindowAsync(ct);
             // The verified retry click may lead to a separate competition
             // completion screen with one full-width 확인 button. Handle it
@@ -440,6 +444,7 @@ internal sealed partial class ScenarioEngine
             {
                 gone = 0;
                 recruitmentFrames = 0;
+                entryFrames = 0;
                 continue;
             }
             // Check the retry label itself so a single missing companion label cannot authorize transition.
@@ -459,15 +464,29 @@ internal sealed partial class ScenarioEngine
             if (recruiting)
             {
                 gone = 0;
+                entryFrames = 0;
                 await Task.Delay(Math.Max(500, _settings.PollIntervalMs), ct);
                 continue;
             }
-            if (retry.Found) { gone = 0; }
+            if (retry.Found)
+            {
+                gone = 0;
+                entryFrames = 0;
+            }
             else
             {
                 var enter = await _detector.DetectAsync("abyss_enter", frame, ct);
                 if (enter.Found)
-                    throw new InvalidOperationException("어비스 다시 하기 후 입장하기 화면으로 돌아왔습니다. 추가 입력 없이 정지합니다.");
+                {
+                    gone = 0;
+                    entryFrames = entryCheckReady ? entryFrames + 1 : 0;
+                    if (entryFrames >= 2)
+                        throw new InvalidOperationException("어비스 다시 하기 후 입장하기 화면 2프레임 확인 · 추가 입력 없이 정지합니다.");
+
+                    await Task.Delay(Math.Max(300, _settings.PollIntervalMs), ct);
+                    continue;
+                }
+                entryFrames = 0;
                 if (!await HasAbyssCombatEvidenceAsync(frame, ct)) { gone = 0; await Task.Delay(300, ct); continue; }
                 if (++gone >= 3)
                 {

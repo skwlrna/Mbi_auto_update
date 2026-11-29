@@ -216,7 +216,7 @@ public sealed partial class MainForm
                     .Where(group => group.Count() == 1)
                     .ToDictionary(group => group.Key, group => group.Single());
                 var confirmedOrders = new HashSet<long>();
-                bool completed = await StartMultiAlteringAsync(plans.Values.ToArray(), remoteOrder: true,
+                bool completed = await StartMultiAlteringAsync(plans.Values.ToArray(), remoteOrder: true, parentToken: token,
                     reportConfirmedQuantity: (plan, quantity) =>
                     {
                         foreach (var entry in plans)

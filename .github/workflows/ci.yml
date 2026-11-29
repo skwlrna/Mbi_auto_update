@@ -78,6 +78,13 @@ jobs:
           dotnet run --project tests/f05-consumption/Regression.csproj -c Release -r win-x64
           if ($LASTEXITCODE -ne 0) { throw 'F05 durable consumption regressions failed' }
 
+      - name: F10 production stop and handoff regression
+        shell: pwsh
+        run: |
+          $env:PYTHONUTF8 = '1'
+          python -m unittest discover -s tests/release -p 'test_production_stop.py' -v
+          if ($LASTEXITCODE -ne 0) { throw 'F10 production stop regression failed' }
+
       - name: N03 deterministic input cancellation regressions
         shell: pwsh
         run: |
