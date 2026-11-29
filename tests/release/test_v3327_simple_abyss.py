@@ -26,6 +26,18 @@ class SimpleAbyss(unittest.TestCase):
   e=read(D+"ScenarioEngine.cs")
   self.assertIn("retryClicks < 1",e)
   self.assertIn("result.Found && previousResult",e)
+ def test_combat_wait_handles_only_potion_escape(self):
+  s=read(D+"ScenarioEngine.cs")
+  wait=s.split("private async Task ExecuteStepAsync",1)[1].split("bool dungeonEntryStep",1)[0]
+  clear=wait.index("found = await DetectAbyssConfirmedClearAsync")
+  popup=wait.index("CheckMonitorsAsync(frame, ct, abyssPotionOnly: true)")
+  self.assertLess(wait.index("ConfirmAbyssCompletedResultAsync"),clear)
+  self.assertLess(clear,popup)
+  monitor=s.split("private async Task<bool> CheckMonitorsAsync",1)[1]
+  guard=monitor.split("long now",1)[0]
+  for required in ('"escape"','"abyss_potion_popup_title"','"abyss_popup_close"',"continue;"):
+   self.assertIn(required,guard)
+  self.assertNotIn('"scene_skip"',guard)
  def test_timeout_and_scheduler(self):
   t=read(D+"ScenarioEngine.AbyssTimeout.cs")
   self.assertLess(t.index("ConfirmAbyssCompletedResultAsync(frame, ct)"),t.index('var target = await _detector.DetectAsync("abyss_leave_dungeon"'))
