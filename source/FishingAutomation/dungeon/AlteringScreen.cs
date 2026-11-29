@@ -4555,10 +4555,11 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueu
                     finalFrame, plan, directive, ct) &&
                     await FindFacilityHeaderAsync(finalFrame, plan.ScreenTitle, ct) is not null &&
                     !HasManagedKEntryBlockingModal(finalFrame), ct);
-        await Task.Delay(450, ct);
 
+        // Start observing on the next poll and allow the original settle time
+        // in the retry budget for a slow receipt transition.
         bool confirmedReceipt = await ConfirmCompletionResultAsync(
-            plan, ct, receiptWorkCountBefore: receiptWorkCountBefore, resultAttempts: 24,
+            plan, ct, receiptWorkCountBefore: receiptWorkCountBefore, resultAttempts: 27,
             managedReceipt: directive != AlteringFacilityEntryDirective.Automatic);
         bool receiptRetryUsed = false;
         if (!confirmedReceipt && directive != AlteringFacilityEntryDirective.Automatic)
