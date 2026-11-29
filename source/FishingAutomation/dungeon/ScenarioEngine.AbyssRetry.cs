@@ -367,7 +367,7 @@ internal sealed partial class ScenarioEngine
                 _inventoryNextRoundClicked = true;
                 _retryCompetitionConfirmationClicked = false;
                 AbyssTransitionTo(AbyssFlowState.RetryClicked, "가운데 다시 하기 클릭 완료");
-                await Task.Delay(Math.Max(700, _settings.ClickSettleMs), ct);
+                await Task.Delay(Math.Max(250, _settings.PollIntervalMs), ct);
                 AbyssTransitionTo(AbyssFlowState.Reentering, "다시 하기 클릭 후 결과 화면 이탈 대기");
                 ReportAbyssWait("재입장 확인 중", null);
                 await WaitForAbyssRetryTransitionAsync(ct);
