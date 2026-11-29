@@ -941,7 +941,6 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueu
         var found = await FindAsync(second, roi, text, ct, facilityTitle);
         if (found is null) return false;
         _ui.ClickFresh(found.Value.Center, ct);
-        await Task.Delay(550, ct);
         return true;
     }
 
@@ -1344,7 +1343,7 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueu
                     Log?.Invoke("[자동 가공] K 메뉴 가공 항목 감지 · K 중복 입력 생략");
                     await RequireManagedIdleAsync(plan, directive, "K 메뉴 가공 선택 직전", ct);
                     if (await ClickLabelAsync("가공", new(180, 880, 420, 120), null, ct))
-                        await WaitForProcessingHubAsync(900, ct);
+                        await WaitForProcessingHubAsync(1450, ct);
                     else
                         Log?.Invoke("[자동 가공] K 메뉴 가공 항목 재확인 실패 · 클릭 없이 재판정");
                     continue;
@@ -1540,10 +1539,10 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueu
                     if (!await ClickLabelAsync("가공", new(180, 880, 420, 120), null, ct))
                     {
                         Log?.Invoke($"[자동 가공] 가공 메뉴 확인 실패 {attempt}/{maxAttempts} · 추가 입력 없이 재판정합니다.");
-                        await Task.Delay(1200, ct);
+                        await WaitForProcessingHubAsync(1200, ct);
                         continue;
                     }
-                    await WaitForProcessingHubAsync(900, ct);
+                    await WaitForProcessingHubAsync(1450, ct);
                 }
             }
         }

@@ -330,8 +330,8 @@ internal sealed partial class ScenarioEngine
 
                 await PrepareInventoryLootRetryAsync(ct);
 
-                Log?.Invoke("[어비스] 다시 하기 인식 -> 5초 안정화 대기 후 버튼 재확인");
-                await RetryClickDelay.WaitAsync(ct);
+                Log?.Invoke("[어비스] 전리품 확인 완료 · 다시 하기 버튼 재확인");
+                await Task.Delay(Math.Max(500, _settings.PollIntervalMs), ct);
 
                 // Inventory queries can take time. Revalidate before sending input.
                 using var fresh = await CaptureGameWindowAsync(ct);
