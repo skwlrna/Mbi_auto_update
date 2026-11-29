@@ -52,6 +52,9 @@ public sealed partial class MainForm
     private async Task StartGatheringAsync()
     {
         _starting = true; _cancelStart = false;
+        using var preparation = new CancellationTokenSource();
+        _productionPreparationCts = preparation;
+        var prepareToken = preparation.Token;
         try
         {
             // Snapshot the standalone five-item queue on the UI thread before any awaits.
@@ -84,7 +87,7 @@ public sealed partial class MainForm
                 "get_my_info", "get_currencies", "get_gatherable_items", "get_activity",
                 "get_inventory", "get_items", "get_alterable_items"
             };
-            var capabilities = await CliAutomationGuards.EnsureCapabilitiesAsync(_cli, requiredCommands, CancellationToken.None);
+            var capabilities = await CliAutomationGuards.EnsureCapabilitiesAsync(_cli, requiredCommands, prepareToken);
             var confirmCommands = requiredCommands.Where(x => capabilities[x].RequiresConfirm).ToArray();
             _log.Write("[자동 채집] CLI capabilities 확인 완료 · 필수 명령 " + requiredCommands.Length + "개");
             if (confirmCommands.Length > 0)
@@ -94,7 +97,7 @@ public sealed partial class MainForm
             // Verify EVERY queued name and tool from the fresh CLI catalog before game input.
             foreach (var item in selected)
             {
-                var filtered = await _cli.GetGatherableItemsAsync(item.DisplayName, CancellationToken.None);
+                var filtered = await _cli.GetGatherableItemsAsync(item.DisplayName, prepareToken);
                 var exact = GatheringQueries.ParseCatalog(filtered)
                     .SingleOrDefault(x => x.DisplayName == item.DisplayName);
                 if (exact is null || !exact.ToolOk)
@@ -104,7 +107,7 @@ public sealed partial class MainForm
             // Preserve the original single-item source preflight. Multi targets use
             // the already-confirmed direct 100-action life-skill route, without recipe input.
             if (!multiple)
-                plan = await AttachFreeGatheringSourceAsync(plan, CancellationToken.None);
+                plan = await AttachFreeGatheringSourceAsync(plan, prepareToken);
             if (_cancelStart || IsDisposed) return;
             _productionLastMode = "채집";
             _productionDisplayName = multiple ? $"{selected.Length}종 순차채집" : plan.DisplayName;
@@ -112,7 +115,7 @@ public sealed partial class MainForm
             _productionCurrentQuantity = 0;
             _productionFacilityName = "자동 채집 경로";
             RefreshProductionDashboard();
-            var identity = await CliIdentityGuard.CaptureAsync(_cli, CancellationToken.None);
+            var identity = await CliIdentityGuard.CaptureAsync(_cli, prepareToken);
             if (_cancelStart || IsDisposed) return;
             _log.Write("[자동 채집] 캐릭터 문맥 저장 · " + identity.Description);
             _gatheringPage.CharacterStatus = "확인됨";
@@ -122,7 +125,24 @@ public sealed partial class MainForm
                 throw new InvalidOperationException("마비노기 모바일 창을 하나만 열어 주세요.");
             var settings = LoadJson<AppSettings>(Path.Combine(AppContext.BaseDirectory, "dungeon", "config", "appsettings.json"));
             WindowTools.EnsureClientSizeAndTopRight(windows[0].Handle, 800, 1000);
-            await Task.Delay(500);
+            await Task.Delay(500, prepareToken);
+            if (_cancelStart || IsDisposed) return;
+
+            // Total-stock targets are backed by fresh get_items (inventory+both storage
+            // locations). Existing single-item F9 still means ADD this many.
+            if (multiple)
+            {
+                long remainingTotal = 0;
+                foreach (var item in selected)
+                {
+                    long current = await data.ItemCountAsync(item.DisplayName, prepareToken);
+                    remainingTotal = checked(remainingTotal + Math.Max(0L, (long)item.TargetTotal - current));
+                    _log.Write($"[순차채집] 목표 보유량 · {item.DisplayName} 현재 {current}, 목표 {item.TargetTotal}");
+                }
+                _productionTargetQuantity = checked((int)remainingTotal);
+                RefreshProductionDashboard();
+            }
+            prepareToken.ThrowIfCancellationRequested();
             if (_cancelStart || IsDisposed) return;
 
             var visual = new InventoryBulkGatheringScreen(
@@ -169,20 +189,6 @@ public sealed partial class MainForm
                 UpdateStats();
                 RefreshProductionDashboard();
             });
-            // Total-stock targets are backed by fresh get_items (inventory+both storage
-            // locations). Existing single-item F9 still means ADD this many.
-            if (multiple)
-            {
-                long remainingTotal = 0;
-                foreach (var item in selected)
-                {
-                    long current = await data.ItemCountAsync(item.DisplayName, CancellationToken.None);
-                    remainingTotal = checked(remainingTotal + Math.Max(0L, (long)item.TargetTotal - current));
-                    _log.Write($"[순차채집] 목표 보유량 · {item.DisplayName} 현재 {current}, 목표 {item.TargetTotal}");
-                }
-                _productionTargetQuantity = checked((int)remainingTotal);
-                RefreshProductionDashboard();
-            }
             _todayGatheringRun = new TodayRun("채집", multiple
                 ? string.Join(", ", selected.Select(item => item.DisplayName)) : plan.DisplayName,
                 DateTimeOffset.Now, "진행 중");
@@ -256,11 +262,20 @@ public sealed partial class MainForm
                 }
             });
         }
+        catch (OperationCanceledException) when (prepareToken.IsCancellationRequested)
+        {
+            _log.Write("[채집] 시작 준비 중 정지");
+            SetStatus("채집 정지", Blue);
+        }
         catch (Exception ex)
         {
             _log.Write("[자동 채집] 시작 실패: " + ex.Message); SetStatus("채집 시작 실패", Color.Salmon);
             _ = SendRuntimeAlertAsync("자동 채집 시작 실패", ex.Message, true);
         }
-        finally { _starting = false; }
+        finally
+        {
+            _productionPreparationCts = null;
+            _starting = false;
+        }
     }
 }

@@ -75,6 +75,7 @@ public sealed partial class MainForm : Form
     private string? _activeMode;
     private bool _starting;
     private bool _cancelStart;
+    private CancellationTokenSource? _productionPreparationCts;
     // Disabled by default; the ordinary abyss and processing entry points are unchanged.
     private bool _combinedAlteringRequested;
 
@@ -675,6 +676,7 @@ public sealed partial class MainForm : Form
     private void StopSelected()
     {
         _phoneAlteringRun?.Cancel();
+        _productionPreparationCts?.Cancel();
         if (_starting) _cancelStart = true;
         if (_schedulerRunning && _schedulerCts is { IsCancellationRequested: false })
         {
@@ -709,6 +711,7 @@ public sealed partial class MainForm : Form
     private void StopAll()
     {
         _phoneAlteringRun?.Cancel();
+        _productionPreparationCts?.Cancel();
         _cancelStart = true;
         _schedulerMonitor.RequestStop();
         if (_schedulerCts is { IsCancellationRequested: false }) _schedulerCts.Cancel();

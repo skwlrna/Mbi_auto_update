@@ -22,9 +22,10 @@ public sealed partial class MainForm
         string? expectedResumeBatchId = null,
         bool confirmedSingleCharacterResume = false,
         bool remoteOrder = false,
-        Action<AlteringPlan, long>? reportConfirmedQuantity = null)
+        Action<AlteringPlan, long>? reportConfirmedQuantity = null,
+        CancellationToken parentToken = default)
     {
-        if (_multiAlteringRunning)
+        if (_multiAlteringRunning || parentToken.IsCancellationRequested)
             return false;
 
         bool isResume = resumeDirectory is not null;
@@ -56,7 +57,7 @@ public sealed partial class MainForm
         _stopAfterAlteringItem = false;
         _multiAlteringRunning = true;
         _multiAlteringCts?.Dispose();
-        _multiAlteringCts = new CancellationTokenSource();
+        _multiAlteringCts = CancellationTokenSource.CreateLinkedTokenSource(parentToken);
         var token = _multiAlteringCts.Token;
 
         _activeMode = "가공";

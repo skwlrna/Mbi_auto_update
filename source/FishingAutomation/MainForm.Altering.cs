@@ -24,6 +24,9 @@ public sealed partial class MainForm
 
         _starting = true;
         _cancelStart = false;
+        using var preparation = new CancellationTokenSource();
+        _productionPreparationCts = preparation;
+        var prepareToken = preparation.Token;
         try
         {
             if (requestedPlan is null && !batchChild &&
@@ -42,7 +45,7 @@ public sealed partial class MainForm
                 "get_items", "get_gatherable_items", "get_activity", "get_inventory"
             };
             var capabilities = await CliAutomationGuards.EnsureCapabilitiesAsync(
-                _cli, requiredCommands, CancellationToken.None);
+                _cli, requiredCommands, prepareToken);
             var confirmCommands = requiredCommands.Where(x => capabilities[x].RequiresConfirm).ToArray();
             _log.Write("[자동 가공] CLI capabilities 확인 완료 · 필수 명령 " + requiredCommands.Length + "개");
             if (confirmCommands.Length > 0)
@@ -53,12 +56,12 @@ public sealed partial class MainForm
             var rawAlteringData = new AlteringCliData(_cli);
             var gatheringData = new GatheringCliData(_cli);
 
-            var identity = await CliIdentityGuard.CaptureAsync(_cli, CancellationToken.None);
+            var identity = await CliIdentityGuard.CaptureAsync(_cli, prepareToken);
             if (_cancelStart || IsDisposed) return;
             _log.Write("[자동 가공] 캐릭터 문맥 저장 · " + identity.Description);
             _alteringPage.CharacterStatus = "확인됨";
 
-            var refreshedRecipes = await rawAlteringData.RecipesAsync(CancellationToken.None);
+            var refreshedRecipes = await rawAlteringData.RecipesAsync(prepareToken);
             var refreshedSelected = refreshedRecipes.Where(x => x.DisplayName == plan.DisplayName).ToArray();
             if (refreshedSelected.Length < plan.RecipeOrdinal ||
                 refreshedSelected[plan.RecipeOrdinal - 1].ProducedPerWork != plan.ProducedPerWork)
@@ -99,8 +102,8 @@ public sealed partial class MainForm
                     sessionStore.Delete();
                 }
 
-                var currentWorks = await rawAlteringData.WorksAsync(CancellationToken.None);
-                long baseline = await rawAlteringData.ItemCountAsync(plan.OutputName, CancellationToken.None);
+                var currentWorks = await rawAlteringData.WorksAsync(prepareToken);
+                long baseline = await rawAlteringData.ItemCountAsync(plan.OutputName, prepareToken);
                 int initialExisting = currentWorks.Count(x =>
                     x.FacilityName == plan.FacilityName &&
                     (x.DisplayName == plan.DisplayName || x.DisplayName == plan.OutputName));
@@ -114,7 +117,7 @@ public sealed partial class MainForm
             _log.Write("[자동 가공] 시작 전 " + materialEstimate);
 
             long adjustedBaseline = checked(session.BaselineQuantity + session.InitialExistingMinimum);
-            long currentOutput = await rawAlteringData.ItemCountAsync(plan.OutputName, CancellationToken.None);
+            long currentOutput = await rawAlteringData.ItemCountAsync(plan.OutputName, prepareToken);
             if (resuming && currentOutput < session.LastObservedOutputQuantity)
                 throw new InvalidOperationException(
                     $"이어하기 마지막 확인 수량보다 현재 {plan.OutputName} 수량이 적습니다: 마지막 확인 {session.LastObservedOutputQuantity:N0} / 현재 {currentOutput:N0}. " +
@@ -139,7 +142,8 @@ public sealed partial class MainForm
             var settings = LoadJson<AppSettings>(
                 Path.Combine(AppContext.BaseDirectory, "dungeon", "config", "appsettings.json"));
             WindowTools.EnsureClientSizeAndTopRight(windows[0].Handle, 800, 1000);
-            await Task.Delay(500);
+            await Task.Delay(500, prepareToken);
+            prepareToken.ThrowIfCancellationRequested();
             if (_cancelStart || IsDisposed) return;
 
             var visualAltering = new AlteringScreen(
@@ -306,6 +310,11 @@ public sealed partial class MainForm
                 }
             });
         }
+        catch (OperationCanceledException) when (prepareToken.IsCancellationRequested)
+        {
+            _log.Write("[가공] 시작 준비 중 정지");
+            SetStatus("가공 정지", Blue);
+        }
         catch (Exception ex)
         {
             _runError = ex.Message;
@@ -315,6 +324,7 @@ public sealed partial class MainForm
         }
         finally
         {
+            _productionPreparationCts = null;
             _starting = false;
         }
     }

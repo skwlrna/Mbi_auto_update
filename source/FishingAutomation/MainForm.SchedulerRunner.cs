@@ -129,7 +129,7 @@ public sealed partial class MainForm
                 _schedulerMonitor.Advance("crafting");
                 _log.Write("[스케줄러] 1단계 제작 시작 · 기존 전체 음식/아이템 검색에서 선택한 품목 사용");
                 _dungeonTask = null;
-                await StartCraftingAsync();
+                await StartCraftingAsync(token);
                 token.ThrowIfCancellationRequested();
                 if (_dungeonTask is not Task craftingTask)
                     throw new InvalidOperationException("제작 작업이 시작되지 않았습니다. 후속 가공/어비스를 실행하지 않습니다.");
@@ -163,7 +163,7 @@ public sealed partial class MainForm
                 // owns registration, collection, durable ledger and idle Abyss.
                 await StartMultiAlteringAsync(
                     alteringPlans, resume?.Directory, resume?.BatchId,
-                    resume?.ConfirmedSingleCharacter ?? false);
+                    resume?.ConfirmedSingleCharacter ?? false, parentToken: token);
                 token.ThrowIfCancellationRequested();
                 if (_runError is not null)
                     throw new InvalidOperationException("다중가공이 안전 정지했습니다: " + _runError);
