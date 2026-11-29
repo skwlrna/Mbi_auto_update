@@ -56,7 +56,7 @@ class ConditionalAbyssExit(unittest.TestCase):
         self.assertIn('WaitForAbyssHomeAfterNormalExitAsync(ct)',a)
         self.assertIn('ConfirmAbyssFixedButtonClick(frame, exit: true)',a)
         self.assertIn('ConfirmAbyssFixedButtonClick(fresh, exit: false)',b)
-        self.assertIn('WaitForAbyssRetryTransitionAsync(ct)',b)
+        self.assertIn('WaitForAbyssRetryTransitionAsync(retryClickTimer, ct)',b)
 
 if __name__=="__main__":
     unittest.main()

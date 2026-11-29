@@ -927,7 +927,7 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueu
         return true;
     }
 
-    private async Task<bool> ClickLabelAsync(string text, Rectangle roi, string? header, CancellationToken ct, bool facilityTitle = false)
+    private async Task<bool> ClickLabelAsync(string text, Rectangle roi, string? header, CancellationToken ct, bool facilityTitle = false, bool blockManagedModal = false)
     {
         // Two observations; the second one alone supplies the input coordinates.
         using (var first = Capture(ct))
@@ -939,7 +939,8 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueu
         using var second = Capture(ct);
         if (header is not null && await FindFacilityHeaderAsync(second, header, ct) is null) return false;
         var found = await FindAsync(second, roi, text, ct, facilityTitle);
-        if (found is null) return false;
+        if (found is null || (blockManagedModal && HasManagedKEntryBlockingModal(second)))
+            return false;
         _ui.ClickFresh(found.Value.Center, ct);
         return true;
     }
@@ -1342,7 +1343,8 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueu
                         Fail(frame, "K 메뉴 가공 항목 클릭 전 확인/이동 팝업 감지 · 입력 차단");
                     Log?.Invoke("[자동 가공] K 메뉴 가공 항목 감지 · K 중복 입력 생략");
                     await RequireManagedIdleAsync(plan, directive, "K 메뉴 가공 선택 직전", ct);
-                    if (await ClickLabelAsync("가공", new(180, 880, 420, 120), null, ct))
+                    if (await ClickLabelAsync("가공", new(180, 880, 420, 120), null, ct,
+                        blockManagedModal: directive != AlteringFacilityEntryDirective.Automatic))
                         await WaitForProcessingHubAsync(1450, ct);
                     else
                         Log?.Invoke("[자동 가공] K 메뉴 가공 항목 재확인 실패 · 클릭 없이 재판정");
@@ -1536,7 +1538,8 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueu
                         HasManagedKEntryBlockingModal(menu))
                         Fail(menu, "K 메뉴 가공 항목 선택 전 확인/이동 팝업 감지 · 입력 차단");
                     await RequireManagedIdleAsync(plan, directive, "가공 메뉴 진입 클릭 직전", ct);
-                    if (!await ClickLabelAsync("가공", new(180, 880, 420, 120), null, ct))
+                    if (!await ClickLabelAsync("가공", new(180, 880, 420, 120), null, ct,
+                        blockManagedModal: directive != AlteringFacilityEntryDirective.Automatic))
                     {
                         Log?.Invoke($"[자동 가공] 가공 메뉴 확인 실패 {attempt}/{maxAttempts} · 추가 입력 없이 재판정합니다.");
                         await WaitForProcessingHubAsync(1200, ct);
