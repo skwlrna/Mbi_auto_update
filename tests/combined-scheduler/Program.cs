@@ -468,7 +468,7 @@ Assert(schedulerResume.Contains("MultiAlteringRecentResume.Latest(root)") &&
 Assert(schedulerResume.Contains("token.ThrowIfCancellationRequested()") &&
        schedulerResume.Contains("craftingSelected") &&
        schedulerRunner.IndexOf("ChooseSchedulerMultiAlteringAsync(", StringComparison.Ordinal) <
-       schedulerRunner.IndexOf("await StartCraftingAsync(token);", StringComparison.Ordinal),
+       schedulerRunner.IndexOf("await StartCraftingAsync(token, craftingPlans);", StringComparison.Ordinal),
     "F10 and user cancel block crafting, and crafting restarts only after resume selection");
 
 

@@ -50,10 +50,34 @@ public sealed partial class MainForm
         // Validate both planned jobs before touching the game. Never secretly
         // substitute the first item in a search catalog.
         IReadOnlyList<AlteringPlan> alteringPlans = Array.Empty<AlteringPlan>();
+        CraftingPlan[]? craftingPlans = null;
+        string? craftingSetupError = null;
+        if (runCrafting)
+        {
+            try
+            {
+                craftingPlans = SelectedCraftingPlans();
+                foreach (var plan in craftingPlans)
+                    plan.Validate();
+            }
+            catch (Exception ex) when (runAltering &&
+                ex is InvalidOperationException or InvalidDataException)
+            {
+                craftingPlans = null;
+                craftingSetupError = ex.Message;
+                _log.Write("[스케줄러] 제작 설정 오류 · 가공 선택 계속: " + ex.Message);
+            }
+            catch (Exception ex)
+            {
+                string reason = "시작 차단: " + ex.Message;
+                _log.Write("[스케줄러] 제작 설정 확인 실패: " + ex.Message);
+                _schedulerPage.ReportStartFeedback(reason);
+                SetStatus(reason, Color.DarkOrange);
+                return;
+            }
+        }
         try
         {
-            if (runCrafting)
-                SelectedCraftingPlan().Validate();
             if (runAltering)
             {
                 var queued = _alteringPage.QueuedAlteringPlans;
@@ -102,7 +126,7 @@ public sealed partial class MainForm
                 // Decide BEFORE any crafting input: the saved batch is never
                 // silently replaced by a fresh F9 ledger.
                 var choice = await ChooseSchedulerMultiAlteringAsync(
-                    alteringPlans, runCrafting, token);
+                    alteringPlans, craftingPlans is not null, token);
                 token.ThrowIfCancellationRequested();
                 if (choice.Cancelled)
                 {
@@ -123,13 +147,13 @@ public sealed partial class MainForm
                     : "[스케줄러] 저장 다중가공 이어하기 선택 · 배치 " + resume.BatchId);
             }
 
-            if (runCrafting)
+            if (craftingPlans is not null)
             {
                 token.ThrowIfCancellationRequested();
                 _schedulerMonitor.Advance("crafting");
                 _log.Write("[스케줄러] 1단계 제작 시작 · 기존 전체 음식/아이템 검색에서 선택한 품목 사용");
                 _dungeonTask = null;
-                await StartCraftingAsync(token);
+                await StartCraftingAsync(token, craftingPlans);
                 token.ThrowIfCancellationRequested();
                 if (_dungeonTask is not Task craftingTask)
                     throw new InvalidOperationException("제작 작업이 시작되지 않았습니다. 후속 가공/어비스를 실행하지 않습니다.");
@@ -170,6 +194,14 @@ public sealed partial class MainForm
             }
 
             token.ThrowIfCancellationRequested();
+            if (craftingSetupError is not null)
+            {
+                schedulerOutcome = "failed";
+                _log.Write("[스케줄러] 제작 설정 오류 · 가공 단계 종료: " + craftingSetupError);
+                _schedulerPage.ReportStartFeedback("가공 단계 종료 · 제작 설정 오류: " + craftingSetupError);
+                SetStatus("가공 단계 종료 · 제작 설정 오류", Color.DarkOrange);
+                return;
+            }
             schedulerOutcome = "completed";
             _log.Write("[스케줄러] 선택한 단계 종료 · 새로운 작업 자동 시작 없음");
             SetStatus("스케줄러 작업 종료", Green);

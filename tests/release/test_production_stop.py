@@ -40,7 +40,7 @@ class ProductionStopTests(unittest.TestCase):
         stop = main.split("private void StopSelected()", 1)[1].split("private void StopAll()", 1)[0]
         self.assertIn("_schedulerCts.Cancel();", stop)
         scheduler = read("MainForm.SchedulerRunner.cs")
-        self.assertIn("await StartCraftingAsync(token);", scheduler)
+        self.assertIn("await StartCraftingAsync(token, craftingPlans);", scheduler)
         handoff = scheduler.split("await craftingTask;", 1)[1].split("await StartMultiAlteringAsync(", 1)[0]
         self.assertIn("token.ThrowIfCancellationRequested();", handoff)
         self.assertRegex(
