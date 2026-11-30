@@ -897,6 +897,11 @@ internal sealed class InventoryBulkGatheringScreen : IGatheringScreen, IGatherin
         long targetTotal,
         CancellationToken ct)
     {
+        // CLI reads run the production checkpoint before and after each query.
+        // Use the gathering policy there as well as when activity reports dialogue.
+        using var interruptions = ProductionInterruptionCheckpoint.Install(
+            _ui.CheckGatheringInterruptionsAsync, ct);
+
         // Monotonic elapsed time; only actual gains renew the progress window.
         var watch = Stopwatch.StartNew();
         TimeSpan lastProgressElapsed = TimeSpan.Zero;
@@ -918,6 +923,13 @@ internal sealed class InventoryBulkGatheringScreen : IGatheringScreen, IGatherin
                 lastBottleProbe = watch.Elapsed;
                 await TryRecoverEmptyBottleShortageAsync(ct);
             }
+            if (activity.IsDialoguePlaying && !activity.IsDead &&
+                !activity.IsInCombat && activity.DungeonState == "NotInDungeon")
+            {
+                await _ui.CheckGatheringInterruptionsAsync(ct);
+                activity = await _data.ActivityAsync(ct);
+            }
+
             if (!GatheringSafetyPolicy.IsSafeField(activity))
                 throw new InvalidOperationException(
                     "생활 스킬 100회 채집 중 사망·대화·던전 등 진행 불가 상태가 확인되어 정지합니다.");

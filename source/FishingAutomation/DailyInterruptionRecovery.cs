@@ -17,7 +17,7 @@ internal sealed class DailyInterruptionRecovery(
     Func<int, CancellationToken, Task> delay,
     Action<string> log)
 {
-    internal async Task<bool> RecoverAsync(CancellationToken ct)
+    internal async Task<bool> RecoverAsync(CancellationToken ct, bool escapeNpcGreeting = false)
     {
         bool handled = false;
         for (int episode = 0; episode < 8; episode++)
@@ -42,6 +42,12 @@ internal sealed class DailyInterruptionRecovery(
                 click(current.Skip!.Value, ct);
                 log("[일일 화면] 출석부 건너뛰기 1회 클릭 · NPC 대화 포함 닫힘 확인 대기");
                 await delay(650, ct).ConfigureAwait(false);
+            }
+            else if (current.Kind == DailyInterruptionKind.NpcGreeting && escapeNpcGreeting)
+            {
+                ct.ThrowIfCancellationRequested();
+                escape(ct);
+                log("[일일 화면] 채집 중 NPC 대화 ESC 1회 · 닫힘 확인 대기");
             }
             else if (current.Kind != DailyInterruptionKind.NpcGreeting)
             {
