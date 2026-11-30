@@ -27,7 +27,10 @@ internal sealed class DailyInterruptionScreen
         // Its own top-right skip closes BOTH; handle it before greeting detection.
         // Never mistake a generic NPC "건너뛰기" for the attendance control.
         var attendanceTitle = new Rectangle(16, 35, 350, 64);
-        if (await Text(frame, attendanceTitle, "매일매일 행운 출석", ct))
+        var attendanceLines = await _readLines(frame, attendanceTitle, 2, ct).ConfigureAwait(false);
+        if (attendanceLines.Any(x =>
+            FuzzyText.ContainsApprox(x.ReadText ?? "", "매일매일 행운 출석", 0) ||
+            FuzzyText.ContainsApprox(x.ReadText ?? "", "라사의 웰컴 출석 보너스", 0)))
         {
             var skipArea = new Rectangle(667, 38, 129, 52);
             var skipLines = await _readLines(frame, skipArea, 3, ct)

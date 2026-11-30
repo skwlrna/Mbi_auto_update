@@ -137,6 +137,18 @@ foreach (bool escWorks in new[] { true, false })
     Check(polls == 0, "cleanup read token cannot re-arm modal inputs after F10");
 }
 #if WINDOWS_FIXTURES
+{
+    var state = greeting;
+    int escapes = 0, clicks = 0;
+    var recovery = new DailyInterruptionRecovery(
+        _ => Task.FromResult(state),
+        _ => { escapes++; state = attendance; },
+        (point, _) => { Check(point == attendance.Skip, "attendance skip after greeting"); clicks++; state = none; },
+        (_, _) => Task.CompletedTask, _ => { });
+    Check(await recovery.RecoverAsync(default, escapeNpcGreeting: true),
+        "gathering ESC then attendance skip");
+    Check(escapes == 1 && clicks == 1, "gathering never advances the greeting bubble");
+}
 foreach (string label in new[] { "출석부 건너뛰기", "출석부건너뛰기" })
     Check(DailyInterruptionScreen.IsAttendanceSkipLabel(label), "attendance exact label: " + label);
 foreach (string label in new[] { "건너뛰기", "대화 건너뛰기", "출석" })

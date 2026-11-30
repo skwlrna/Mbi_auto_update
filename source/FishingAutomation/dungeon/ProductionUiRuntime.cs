@@ -63,7 +63,11 @@ internal sealed class ProductionUiRuntime : IDisposable
     internal Task<bool> CheckInterruptionsAsync(CancellationToken ct)
         => RecoverInterruptionsAsync(ct);
 
-    private async Task<bool> RecoverInterruptionsAsync(CancellationToken ct)
+    internal Task<bool> CheckGatheringInterruptionsAsync(CancellationToken ct)
+        => RecoverInterruptionsAsync(ct, escapeNpcGreeting: true);
+
+    private async Task<bool> RecoverInterruptionsAsync(
+        CancellationToken ct, bool escapeNpcGreeting = false)
     {
         ct.ThrowIfCancellationRequested();
         await _interruptionsGate.WaitAsync(ct).ConfigureAwait(false);
@@ -79,7 +83,7 @@ internal sealed class ProductionUiRuntime : IDisposable
                 (point, token) => _input.ClickClientPoint(_hwnd, point, token),
                 Task.Delay,
                 message => { _evidence.Note("daily_interruption", message); Log?.Invoke(message); });
-            bool handled = await recovery.RecoverAsync(ct).ConfigureAwait(false);
+            bool handled = await recovery.RecoverAsync(ct, escapeNpcGreeting).ConfigureAwait(false);
             if (handled) InterruptionRecovered?.Invoke();
             return handled;
         }
