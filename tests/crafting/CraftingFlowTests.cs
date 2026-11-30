@@ -6,7 +6,10 @@ internal static class CraftingFlowTests
 {
     internal static async Task RunAsync(Action<bool, string> check, AppLog log)
     {
-        foreach (bool shortOutput in new[] { false, true })
+        foreach (var (shortOutput, stockChange) in new[]
+        {
+            (false, 0), (false, -4), (false, 20), (true, 0)
+        })
         {
             var screen = new Screen { ShortOutput = shortOutput };
             int inventoryReads = 0;
@@ -28,6 +31,11 @@ internal static class CraftingFlowTests
                 ct.ThrowIfCancellationRequested();
                 return Task.CompletedTask;
             });
+            automation.Progress += progress =>
+            {
+                if (progress.CompletedCrafts == 10 && progress.Stage == "배치 완료")
+                    screen.Stock += stockChange;
+            };
             // The actual production crafting engine must persist before-click
             // proof and never clear it on the interrupted inventory-read path.
             string journalPath = Path.Combine(Path.GetTempPath(),
@@ -45,7 +53,7 @@ internal static class CraftingFlowTests
                     check(!shortOutput && screen.Batches.SequenceEqual(new[] { 10, 10, 3 }) &&
                           automation.Gained == 23 && automation.CompletedCrafts == 23 &&
                           journal.ReviewRequired is null,
-                        "real crafting engine journals each verified 10/10/3 batch and completes");
+                        "real crafting engine journals each verified 10/10/3 batch and ignores stock changes between batches");
                 }
                 catch (OperationCanceledException) when (shortOutput)
                 {

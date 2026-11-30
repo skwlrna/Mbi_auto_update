@@ -6,7 +6,8 @@ public sealed partial class MainForm
 {
     private string _craftingDisplay = "분류·품목·수량 선택";
 
-    private async Task StartCraftingAsync(CancellationToken parentToken = default)
+    private async Task StartCraftingAsync(
+        CancellationToken parentToken = default, CraftingPlan[]? scheduledPlans = null)
     {
         _starting = true;
         _cancelStart = false;
@@ -17,7 +18,7 @@ public sealed partial class MainForm
         bool journalTransferredToWorker = false;
         try
         {
-            var selectedPlans = SelectedCraftingPlans();
+            var selectedPlans = scheduledPlans ?? SelectedCraftingPlans();
             foreach (var selectedPlan in selectedPlans) selectedPlan.Validate();
             _craftingPage.ResetCraftingSkips();
             var plan = selectedPlans[0];

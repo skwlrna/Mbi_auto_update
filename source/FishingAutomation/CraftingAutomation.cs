@@ -69,8 +69,6 @@ internal sealed class CraftingAutomation
         plan = plan with { ProducedPerCraft = exact.ProducedPerCraft };
         plan.Validate();
 
-        long baseline = await _data.ItemCountAsync(plan.DisplayName, ct);
-        long lastObserved = baseline;
         int requiredCrafts = plan.RequiredCrafts;
 
         Log?.Invoke(
@@ -80,16 +78,6 @@ internal sealed class CraftingAutomation
         while (Gained < plan.TargetQuantity)
         {
             ct.ThrowIfCancellationRequested();
-
-            long currentOutput = await _data.ItemCountAsync(plan.DisplayName, ct);
-            if (currentOutput < lastObserved)
-                throw new InvalidOperationException(
-                    $"{plan.DisplayName} 보유량이 제작 중 감소했습니다: 이전 {lastObserved} / 현재 {currentOutput}. " +
-                    "목표 수량을 안전하게 추적할 수 없어 정지합니다.");
-            lastObserved = currentOutput;
-            Gained = currentOutput - baseline;
-            if (Gained >= plan.TargetQuantity)
-                break;
 
             long remainingOutput = plan.TargetQuantity - Gained;
             int remainingCrafts = CraftingQueries.RequiredCrafts(remainingOutput, plan.ProducedPerCraft);
@@ -153,11 +141,12 @@ internal sealed class CraftingAutomation
             }
 
             CompletedCrafts += batchCrafts;
-            lastObserved = afterCraft;
-            Gained = afterCraft - baseline;
+            // Only credit the inventory increase verified for this batch.
+            long confirmedOutput = afterCraft - beforeCraft;
+            Gained = checked(Gained + confirmedOutput);
             Log?.Invoke(
                 $"[제작] 배치 완료 · {plan.DisplayName} {batchCrafts}회 · " +
-                $"이번 +{afterCraft - beforeCraft} · 전체 +{Gained}/{plan.TargetQuantity}");
+                $"이번 +{confirmedOutput} · 전체 +{Gained}/{plan.TargetQuantity}");
 
             Progress?.Invoke(new(
                 Math.Min(Gained, plan.TargetQuantity),
@@ -170,16 +159,9 @@ internal sealed class CraftingAutomation
                 throw new InvalidOperationException("제작 배치 진행 수량이 증가하지 않아 정지합니다.");
         }
 
-        long final = await _data.ItemCountAsync(plan.DisplayName, ct);
-        long finalGain = final - baseline;
-        if (finalGain < plan.TargetQuantity)
-            throw new InvalidOperationException(
-                $"제작 종료 시 실제 재고 증가량이 목표보다 적습니다: +{finalGain}/{plan.TargetQuantity}");
-
-        Gained = finalGain;
         Progress?.Invoke(new(
             plan.TargetQuantity, plan.TargetQuantity, CompletedCrafts, requiredCrafts, "완료"));
-        Log?.Invoke($"[제작] 목표 완료 · {plan.DisplayName} +{finalGain}개 · 초과 생산 허용");
+        Log?.Invoke($"[제작] 목표 완료 · {plan.DisplayName} +{Gained}개 · 초과 생산 허용");
     }
 
     private async Task PrepareBatchWithRecoveryAsync(
