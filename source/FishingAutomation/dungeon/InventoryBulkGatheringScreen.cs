@@ -897,6 +897,11 @@ internal sealed class InventoryBulkGatheringScreen : IGatheringScreen, IGatherin
         long targetTotal,
         CancellationToken ct)
     {
+        // CLI reads run the production checkpoint before and after each query.
+        // Use the gathering policy there as well as when activity reports dialogue.
+        using var interruptions = ProductionInterruptionCheckpoint.Install(
+            _ui.CheckGatheringInterruptionsAsync, ct);
+
         // Monotonic elapsed time; only actual gains renew the progress window.
         var watch = Stopwatch.StartNew();
         TimeSpan lastProgressElapsed = TimeSpan.Zero;
