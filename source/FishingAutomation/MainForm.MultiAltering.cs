@@ -23,7 +23,8 @@ public sealed partial class MainForm
         bool confirmedSingleCharacterResume = false,
         bool remoteOrder = false,
         Action<AlteringPlan, long>? reportConfirmedQuantity = null,
-        CancellationToken parentToken = default)
+        CancellationToken parentToken = default,
+        ScheduledAlteringRun? scheduled = null)
     {
         if (_multiAlteringRunning || parentToken.IsCancellationRequested)
             return false;
@@ -44,6 +45,8 @@ public sealed partial class MainForm
         // A coordinator worker must not read ComboBox controls.
         string combinedAbyssDungeonName = SelectedAbyssDungeon;
         string combinedAbyssTargetId = SelectedAbyssTargetId;
+        bool scheduledYield = false;
+        string? scheduledDirectory = null;
         bool completed = false;
         bool reachedTarget = false;
         MultiAlteringBatchStore? batchStore = null;
@@ -104,6 +107,8 @@ public sealed partial class MainForm
             var gatheringData = new GatheringCliData(_cli);
             var identity = await CliIdentityGuard.CaptureForMultiAlteringAsync(
                 _cli, token, allowLimitedFreshTest: true);
+            if (scheduled is not null && !scheduled.Identity.Matches(identity.Baseline))
+                throw new InvalidOperationException("스케줄러 시작 후 캐릭터가 바뀌어 작업을 중단했습니다.");
             singleCharacterMode = !identity.Baseline.HasDurableMultiIdentity;
             _log.Write("[다중가공] 캐릭터 문맥 저장 · " + identity.Description);
             _alteringPage.CharacterStatus = isResume ? "이전 작업 재개 확인" :
@@ -184,6 +189,7 @@ public sealed partial class MainForm
                 _log.Write("[다중가공] 독립 신규 장부 생성 · " + sessionDir +
                     " · 과거 F05 미확정 기록 변경 없음");
             }
+            scheduledDirectory = sessionDir;
             // A new CLI observation rebuilds physical slot state for this run.
             currentWorks = await rawAlteringData.WorksAsync(token);
             _log.Write($"[다중가공] 배치 식별 · {batchStore.BatchId} · 완료 기록 {batchStore.CompletedPlans(plans).Count}/{plans.Count}");
@@ -426,7 +432,7 @@ public sealed partial class MainForm
             // being collected. This stage performs only guarded free gathering;
             // it neither receives existing jobs nor clicks a processing slot.
             // Resume must preserve its original journal and skip this new pass.
-            if (!isResume)
+            if (!isResume && scheduled is null)
             {
                 var freshForPreflight = await rawAlteringData.RecipesAsync(token);
                 var initialShortages =
@@ -918,6 +924,7 @@ public sealed partial class MainForm
                     async Task<bool> NeedsProcessingAtResultAsync(CancellationToken queryToken)
                     {
                         queryToken.ThrowIfCancellationRequested();
+                        if (scheduled?.ShouldYield() == true) return true;
                         var first = await managerState.ReadWithRecoveryAsync(
                             LifeSkillStage.Altering, "abyss-result-works",
                             rawAlteringData.WorksAsync, queryToken);
@@ -1067,7 +1074,23 @@ public sealed partial class MainForm
                 }),
                 resumeDeferredIntermediate: (parentPlan, facility, coordinatorCt) =>
                     dependencyScheduler.ResumeSuspendedAsync(facility, coordinatorCt),
-                stopAfterItem: () => _stopAfterAlteringItem), token);
+                stopAfterItem: () => _stopAfterAlteringItem,
+                shouldYield: scheduled is null ? null : () =>
+                    !_stopAfterAlteringItem && (scheduledYield = scheduled.ShouldYield()),
+                drainPriorityBatch: scheduled is null ? null : async (finishedWorks, ct) =>
+                {
+                    // The crafting worker also resolves intermediate materials.
+                    // Collect and journal this run's completed facilities first.
+                    foreach (var facility in plans.GroupBy(plan => plan.FacilityName))
+                    {
+                        if (!finishedWorks.Any(work => work.FacilityName == facility.Key)) continue;
+                        var plan = facility.First();
+                        if (!await automations[(plan.FacilityName, plan.DisplayName, plan.RecipeOrdinal)]
+                            .CollectReadyBatchAsync(plan, ct))
+                            throw new InvalidOperationException("전환 전 가공 수령을 확인하지 못했습니다.");
+                    }
+                    await screen.ExitToFieldAsync(ct);
+                }), token);
 
             await Task.Run(() => { batchStore.Complete(); batchStore.Cleanup(); }, token);
             completed = true;
@@ -1094,6 +1117,12 @@ public sealed partial class MainForm
                 reachedTarget = true;
             }
 
+        }
+        catch (MultiAlteringBoundaryStopException) when (scheduledYield && !_stopAfterAlteringItem && scheduled is not null && batchStore is not null)
+        {
+            scheduled.Resume = new SchedulerAlteringResumeSelection(
+                plans, scheduledDirectory!, batchStore.BatchId, confirmedSingleCharacterResume);
+            scheduled.Yielded = true;
         }
         catch (MultiAlteringBoundaryStopException)
         {
@@ -1253,7 +1282,13 @@ public sealed partial class MainForm
                 _log.Write("[다중가공] 완료 정리 저장 실패 · 완료 기록 보존: " + ex.Message);
                 SetStatus("다중가공 완료 정리 확인 필요", Color.DarkOrange);
             }
-            finally { batchStore?.Dispose(); verifiedBatchLease?.Dispose(); }
+            finally
+            {
+                if (scheduled is not null && batchStore is not null)
+                    scheduled.HasUnresolvedInput = batchStore.HasUnresolvedInput;
+                batchStore?.Dispose();
+                verifiedBatchLease?.Dispose();
+            }
 
             if (!remoteOrder)
             {

@@ -75,6 +75,10 @@ internal sealed class MultiAlteringBatchStore : IDisposable
     private bool _failed;
     internal bool IsResuming { get; private set; }
     internal string BatchId => Batch.BatchId;
+    internal bool HasUnresolvedInput => _failed ||
+        (_batch is { } batch && (batch.PendingReceipt is not null ||
+            batch.PreparedConsumption is not null || batch.Items.Any(item => item.PendingRegistration)));
+
     internal bool IsTerminal => Batch.State != MultiAlteringBatchState.Active;
     private MultiAlteringBatch Batch => _batch ?? throw new InvalidOperationException("다중가공 배치 초기화 전입니다.");
 

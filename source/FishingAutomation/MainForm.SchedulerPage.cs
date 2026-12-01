@@ -8,7 +8,7 @@ public sealed partial class MainForm
 
     // This is UI state, not a second production engine. Existing altering and
     // crafting pages are the source of truth for their searchable selections.
-    private sealed class SchedulerPage : Panel, ITaskThemePage
+    private sealed partial class SchedulerPage : Panel, ITaskThemePage
     {
         private TaskPalette _taskPalette = TaskPalette.Light;
         TaskPalette ITaskThemePage.Palette => _taskPalette;
@@ -271,6 +271,7 @@ public sealed partial class MainForm
             _tabs.TabPages.Add(MakeAltering());
             _tabs.TabPages.Add(MakeCrafting());
             _tabs.TabPages.Add(MakeAbyss());
+            _tabs.TabPages.Add(MakeTimePriority());
             _tabs.SelectedIndexChanged += (_, _) =>
             {
                 InvalidateTabHeader();
@@ -398,7 +399,7 @@ public sealed partial class MainForm
                     // Fixed WinForms tab headers need explicit scaling. All four
                     // tabs share the available width, and captions never ellipsize.
                     int tabHeight = Math.Max(_tabs.Font.Height + 12, (int)MathF.Round(49f * layoutScale));
-                    int tabWidth = Math.Max(95, (_tabs.ClientSize.Width - 8) / 4);
+                    int tabWidth = Math.Max(75, (_tabs.ClientSize.Width - 8) / _tabs.TabCount);
                     var desiredTabs = new Size(tabWidth, tabHeight);
                     if (_tabs.ItemSize != desiredTabs) _tabs.ItemSize = desiredTabs;
                     FitTabHeader();
@@ -422,7 +423,7 @@ public sealed partial class MainForm
             void FitTabWidth()
             {
                 if (resizingTabs || _tabs.TabCount == 0 || _tabs.ClientSize.Width <= 0) return;
-                var desired = new Size(Math.Max(95, (_tabs.ClientSize.Width - 8) / _tabs.TabCount),
+                var desired = new Size(Math.Max(75, (_tabs.ClientSize.Width - 8) / _tabs.TabCount),
                     _tabs.ItemSize.Height);
                 if (_tabs.ItemSize == desired) return;
                 // TabControl.ItemSize itself fires Resize on Windows.
@@ -533,7 +534,7 @@ public sealed partial class MainForm
             LayoutCheck(_alters, "2. 다중가공  ·  시설별 다중 작업 등록 / 수령 / 재료 해결", layout, 2);
             LayoutCheck(_abyss, "3. 어비스  ·  가공이 필요할 때만 어비스 나가기", layout, 3);
             layout.Controls.Add(BuildSequencePreview(), 0, 4);
-            layout.Controls.Add(Txt("제작은 먼저 완료하며, 제작 중 어비스로 전환하지 않습니다.", Muted, 15), 0, 5);
+            layout.Controls.Add(Txt("시간대 우선 실행은 시간대 탭에서 설정할 수 있습니다.", Muted, 15), 0, 5);
             layout.Controls.Add(Txt("각 작업 설정을 확인한 뒤 F9 시작 · F10 정지", Muted, 15), 0, 6);
             tab.Controls.Add(layout);
             return tab;
@@ -691,6 +692,7 @@ public sealed partial class MainForm
             _crafts.Enabled = _alters.Enabled = _abyss.Enabled = !running;
             _abyssChoice.Enabled = !running;
             _minimumWaitChoice.Enabled = !running;
+            RefreshTimePriority(running);
         }
     }
 

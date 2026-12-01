@@ -29,6 +29,12 @@ public sealed partial class MainForm
         bool runCrafting = _schedulerPage.UseCrafting;
         bool runAltering = _schedulerPage.UseAltering;
         bool runAbyss = _schedulerPage.UseAbyss;
+        var priority = _schedulerPage.SavedTimePriority;
+        bool timed = priority.Enabled && runCrafting && runAltering;
+        CraftingPlan[] craftingPlans = [];
+
+        if (timed && _craftingPage.SelectedName is null && !_craftingPage.HasQueueEntries)
+            runCrafting = false;
 
         if (!runCrafting && !runAltering)
         {
@@ -52,7 +58,12 @@ public sealed partial class MainForm
         IReadOnlyList<AlteringPlan> alteringPlans = Array.Empty<AlteringPlan>();
         try
         {
-            if (runCrafting)
+            if (runCrafting && timed)
+            {
+                craftingPlans = SelectedCraftingPlans();
+                foreach (var plan in craftingPlans) plan.Validate();
+            }
+            else if (runCrafting)
                 SelectedCraftingPlan().Validate();
             if (runAltering)
             {
@@ -114,13 +125,26 @@ public sealed partial class MainForm
                 if (resume is not null)
                     alteringPlans = resume.Plans;
                 else if (alteringPlans.Count == 0)
-                    alteringPlans = new[] { SelectedAlteringPlan() };
+                {
+                    if (!timed || _alteringPage.SelectedName is not null)
+                        alteringPlans = new[] { SelectedAlteringPlan() };
+                }
                 foreach (var plan in alteringPlans) plan.Validate();
                 if (resume is not null)
                     _schedulerMonitor.MarkVerifiedBoundary("altering_resume_user_verified");
                 _log.Write(resume is null
                     ? "[스케줄러] 신규 다중가공 선택 · 기존 장부 자동 복원 없음"
                     : "[스케줄러] 저장 다중가공 이어하기 선택 · 배치 " + resume.BatchId);
+            }
+
+            if (timed)
+            {
+                bool allSucceeded = await RunTimePriorityAsync(
+                    priority, craftingPlans, alteringPlans, resume, runAbyss, token);
+                schedulerOutcome = allSucceeded ? "completed" : "failed";
+                SetStatus(allSucceeded ? "스케줄러 작업 종료" : "스케줄러 작업 보류 확인 필요",
+                    allSucceeded ? Green : Color.DarkOrange);
+                return;
             }
 
             if (runCrafting)
@@ -198,6 +222,7 @@ public sealed partial class MainForm
             _log.Write("[스케줄러 통계] " + _schedulerMonitor.LastRunSummary);
             _combinedAlteringRequested = false;
             _schedulerRunning = false;
+            _timePriorityCraftPending = _timePriorityAlterPending = false;
             // A stopped child retains its own durable ledger; we only drop
             // this UI scheduler's in-memory cancellation token.
             _schedulerCts?.Dispose();

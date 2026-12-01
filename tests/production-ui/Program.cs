@@ -192,8 +192,8 @@ internal static class Program
             schedulerTabs.SelectedIndex = 0; Pump();
             Check(schedulerTabs.DrawMode == TabDrawMode.OwnerDrawFixed &&
                   schedulerTabs.TabPages.Cast<TabPage>().Select(tab => tab.Text)
-                      .SequenceEqual(new[] { "작업 계획", "가공 상세", "제작 상세", "어비스 설정" }),
-                "scheduler retains four functional owner-drawn mode-style tabs");
+                      .SequenceEqual(new[] { "작업 계획", "가공 상세", "제작 상세", "어비스 설정", "시간대" }),
+                "scheduler includes the owner-drawn time priority tab");
             using (var roundedCard = (System.Drawing.Drawing2D.GraphicsPath)scheduler.GetType()
                 .GetMethod("RoundedTabCard", BindingFlags.NonPublic | BindingFlags.Static)!
                 .Invoke(null, new object[] { new RectangleF(4, 3, 150, 43), 7f })!)
@@ -203,11 +203,17 @@ internal static class Program
             }
             float InitialSchedulerFontScale() =>
                 Math.Min(scheduler.Width / 1212f, scheduler.Height / 858f);
-            Check(schedulerTabs.TabCount == 4 && schedulerTabs.Font.FontFamily.Name ==
+            Check(schedulerTabs.TabCount == 5 && schedulerTabs.Font.FontFamily.Name ==
                   All(altering).OfType<Label>().Single(x => x.Text == "자동 가공").Font.FontFamily.Name &&
                   schedulerTabs.Font.Size == Math.Max(12f, MathF.Round(17f * InitialSchedulerFontScale())) &&
                   !schedulerTabs.HotTrack,
                 "scheduler tab font uses exact production resize formula with no hover activation");
+            schedulerTabs.SelectedIndex = 4; Pump();
+            var priorityGrid = All(schedulerTabs.TabPages[4]).OfType<DataGridView>().Single();
+            Check(priorityGrid.Columns.Count == 2 && priorityGrid.Columns[1] is DataGridViewComboBoxColumn &&
+                  All(schedulerTabs.TabPages[4]).OfType<Button>().Any(button => button.Text == "변경사항 저장"),
+                "time priority supports editing start times and selecting a work type");
+            schedulerTabs.SelectedIndex = 0; Pump();
             var initialTab = schedulerTabs.SelectedIndex;
             var secondTabRect = schedulerTabs.GetTabRect(1);
             typeof(Control).GetMethod("OnMouseMove", BindingFlags.Instance | BindingFlags.NonPublic)!
@@ -674,7 +680,7 @@ internal static class Program
                     "scheduler font sizes exactly match automatic altering and crafting scale at " + size);
                 Check(schedulerTabs.ItemSize.Height >= schedulerTabs.Font.Height + 12 &&
                       schedulerTabs.ItemSize.Width * schedulerTabs.TabCount <= schedulerTabs.ClientSize.Width &&
-                      schedulerTabs.TabCount == 4,
+                      schedulerTabs.TabCount == 5,
                     "all scheduler tab names fit their dedicated header at " + size);
                 Check(previewSteps.Length == 4 && previewSteps.All(x =>
                       x.Height >= x.Font.Height + 2 &&

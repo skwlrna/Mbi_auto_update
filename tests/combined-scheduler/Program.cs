@@ -9,6 +9,50 @@ static void Assert(bool condition, string message)
     Console.WriteLine("PASS " + message);
 }
 
+var priority = ProductionTimePriority.Default;
+priority.Validate();
+Assert(priority.ForTime(new TimeOnly(0, 59)) == ProductionPriority.Altering &&
+       priority.ForTime(new TimeOnly(1, 0)) == ProductionPriority.Crafting &&
+       priority.ForTime(new TimeOnly(7, 0)) == ProductionPriority.Altering,
+    "time priority applies at each boundary and wraps across midnight");
+bool duplicateTimeRejected = false;
+try
+{
+    (priority with { Periods = [priority.Periods[0], priority.Periods[0]] }).Validate();
+}
+catch (InvalidDataException)
+{
+    duplicateTimeRejected = true;
+}
+Assert(duplicateTimeRejected, "duplicate time priority starts are rejected");
+
+{
+    int waits = 0, drains = 0, newBatches = 0;
+    bool yielded = false;
+    var priorityPlan = new AlteringPlan("가죽 가공 시설", "가죽", 100, 10, false);
+    try
+    {
+        await new MultiAlteringCoordinator().RunAsync([priorityPlan],
+            (_, _, _) => { newBatches++; return Task.FromResult(false); },
+            _ => Task.FromResult<IReadOnlyList<AlteringWork>>([Work(5, waits > 0)]),
+            (_, _) => { waits++; return Task.CompletedTask; },
+            CancellationToken.None,
+            shouldYield: () => true,
+            drainPriorityBatch: (works, _) =>
+            {
+                Assert(works.All(work => work.IsCompleted), "priority receipt waits for the full batch");
+                drains++;
+                return Task.CompletedTask;
+            });
+    }
+    catch (MultiAlteringBoundaryStopException)
+    {
+        yielded = true;
+    }
+    Assert(yielded && waits == 1 && drains == 1 && newBatches == 0,
+        "priority handoff drains the existing altering batch without new registration");
+}
+
 static AlteringWork Work(long seconds, bool completed = false)
     => new("가죽", "가죽 가공 시설",
         completed ? "Completed" : "InProgress", completed, seconds);

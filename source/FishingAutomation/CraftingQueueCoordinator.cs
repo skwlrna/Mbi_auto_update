@@ -78,7 +78,8 @@ internal static class CraftingQueueCoordinator
             onScreenDeferredAsync = null,
         Func<TimeSpan, CancellationToken, Task>? waitForRetryAsync = null,
         Action<CraftingPlan, int, CraftingOcrWaitAdvisory>? onOcrWaitAdvisory = null,
-        Func<DateTimeOffset>? advisoryClock = null)
+        Func<DateTimeOffset>? advisoryClock = null,
+        IReadOnlyList<int>? completedIndices = null, IReadOnlyList<int>? skippedIndices = null)
     {
         ArgumentNullException.ThrowIfNull(plans);
         ArgumentNullException.ThrowIfNull(runVerifiedAsync);
@@ -87,8 +88,8 @@ internal static class CraftingQueueCoordinator
 
         var pendingRecognition = new Queue<int>();
         var advisoryTracker = new CraftingOcrWaitAdvisoryTracker(advisoryClock);
-        int completed = 0;
-        int skipped = 0;
+        int completed = completedIndices?.Count ?? 0;
+        int skipped = skippedIndices?.Count ?? 0;
 
         async Task<bool> TryRecipeAsync(int index)
         {
@@ -135,6 +136,8 @@ internal static class CraftingQueueCoordinator
         // held hostage by a single unreliable background/OCR region.
         for (int index = 0; index < plans.Count; index++)
         {
+            if (completedIndices?.Contains(index) == true || skippedIndices?.Contains(index) == true)
+                continue;
             bool succeeded = await TryRecipeAsync(index);
             if (succeeded && pendingRecognition.Count > 0)
                 await TryRecipeAsync(pendingRecognition.Dequeue());
