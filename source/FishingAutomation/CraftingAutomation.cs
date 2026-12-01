@@ -2,6 +2,8 @@ using DungeonVisionBot;
 
 namespace FishingAutomation;
 
+internal sealed class ProductionPriorityYieldException : OperationCanceledException { }
+
 internal sealed record CraftingProgress(
     long ConfirmedQuantity,
     int TargetQuantity,
@@ -51,15 +53,16 @@ internal sealed class CraftingAutomation
 
     internal async Task RunAsync(
         CraftingPlan plan, CancellationToken ct,
-        CraftingRestartSafetyJournal? restartJournal = null, int planIndex = -1)
+        CraftingRestartSafetyJournal? restartJournal = null, int planIndex = -1,
+        CraftingConfirmedPlanCredit? resumedCredit = null, Func<bool>? shouldYield = null)
     {
         plan.Validate();
         if (restartJournal is not null && planIndex < 0)
             throw new ArgumentOutOfRangeException(nameof(planIndex));
         _managerState?.BeginStage(LifeSkillStage.Crafting,
             "제작 퀘스트 시작 · 화면 확인 유지");
-        Gained = 0;
-        CompletedCrafts = 0;
+        Gained = resumedCredit?.ConfirmedOutput ?? 0;
+        CompletedCrafts = resumedCredit?.CraftCount ?? 0;
 
         var exact = _managerState is null
             ? await _data.ExactAsync(plan.DisplayName, ct)
@@ -69,8 +72,8 @@ internal sealed class CraftingAutomation
         plan = plan with { ProducedPerCraft = exact.ProducedPerCraft };
         plan.Validate();
 
-        long baseline = await _data.ItemCountAsync(plan.DisplayName, ct);
-        long lastObserved = baseline;
+        long lastObserved = await _data.ItemCountAsync(plan.DisplayName, ct);
+        long baseline = lastObserved - Gained;
         int requiredCrafts = plan.RequiredCrafts;
 
         Log?.Invoke(
@@ -90,6 +93,9 @@ internal sealed class CraftingAutomation
             Gained = currentOutput - baseline;
             if (Gained >= plan.TargetQuantity)
                 break;
+
+            if (shouldYield?.Invoke() == true)
+                throw new ProductionPriorityYieldException();
 
             long remainingOutput = plan.TargetQuantity - Gained;
             int remainingCrafts = CraftingQueries.RequiredCrafts(remainingOutput, plan.ProducedPerCraft);

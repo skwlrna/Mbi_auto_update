@@ -6,7 +6,8 @@ public sealed partial class MainForm
 {
     private string _craftingDisplay = "분류·품목·수량 선택";
 
-    private async Task StartCraftingAsync(CancellationToken parentToken = default)
+    private async Task StartCraftingAsync(CancellationToken parentToken = default,
+        ScheduledCraftingRun? scheduled = null)
     {
         _starting = true;
         _cancelStart = false;
@@ -15,11 +16,12 @@ public sealed partial class MainForm
         var prepareToken = preparation.Token;
         CraftingRestartSafetyJournal? restartJournal = null;
         bool journalTransferredToWorker = false;
+        CraftingRestartSnapshot? restored = null;
         try
         {
-            var selectedPlans = SelectedCraftingPlans();
+            var selectedPlans = scheduled?.Plans ?? SelectedCraftingPlans();
             foreach (var selectedPlan in selectedPlans) selectedPlan.Validate();
-            _craftingPage.ResetCraftingSkips();
+            if (scheduled?.RunId is null) _craftingPage.ResetCraftingSkips();
             var plan = selectedPlans[0];
 
             string[] requiredCommands =
@@ -73,7 +75,13 @@ public sealed partial class MainForm
                 "MabiAuto", "crafting");
             restartJournal = new CraftingRestartSafetyJournal(journalDirectory);
             var previous = restartJournal.ReviewRequired;
-            if (previous is not null)
+            if (scheduled?.RunId is string savedRun)
+            {
+                restored = restartJournal.ResumeScheduled(savedRun, identity.Baseline);
+                if (!restored.Plans.SequenceEqual(queue))
+                    throw new InvalidOperationException("보류 이후 제작법이 변경됐습니다.");
+            }
+            else if (previous is not null)
             {
                 string evidence = previous.PendingBatch is { } pending
                     ? $"미확정 제작 입력: {pending.DisplayName} {pending.Attempts}회 · " +
@@ -107,7 +115,10 @@ public sealed partial class MainForm
                 _log.Write("[제작][재시작 보호] 이전 실행 수동 확인 후 " +
                     "명시적 신규 제작 승인 · 이전 기록 별도 보관 · 자동 이어하기 아님");
             }
-            restartJournal.StartFresh(queue, identity.Baseline, previous?.RunId);
+            if (restored is null)
+                restartJournal.StartFresh(queue, identity.Baseline, previous?.RunId);
+            if (scheduled is not null)
+                scheduled.RunId = restartJournal.ReviewRequired!.RunId;
             _log.Write("[제작][재시작 장부] 새 작업 기록 생성 · " +
                 "F10/비정상 종료 시 이전 목표 자동 재실행 차단");
 
@@ -255,7 +266,9 @@ public sealed partial class MainForm
 
                             // Each plan must reach its verified target before
                             // the next plan is allowed to touch the game.
-                            await automation.RunAsync(current, token, journalLease, index);
+                            var credit = restored?.ConfirmedCredits.FirstOrDefault(x => x.PlanIndex == index);
+                            await automation.RunAsync(current, token, journalLease, index,
+                                credit, scheduled?.ShouldYield);
                             journalLease.MarkPlanCompleted(index, current);
                             completedCraftsBefore += automation.CompletedCrafts;
                             int confirmedCrafts = completedCraftsBefore;
@@ -311,6 +324,11 @@ public sealed partial class MainForm
                             });
                             return Task.CompletedTask;
                         },
+                        waitForRetryAsync: scheduled is null ? null : (delay, ct) =>
+                        {
+                            if (scheduled.ShouldYield()) throw new ProductionPriorityYieldException();
+                            return Task.Delay(delay, ct);
+                        },
                         onOcrWaitAdvisory: (waitingPlan, index, advisory) =>
                         {
                             string message = $"[제작][OCR 장기 대기 알림] " +
@@ -328,8 +346,9 @@ public sealed partial class MainForm
                                 // Optional configured notifier only, no screenshot or error upload.
                                 _ = _notifier.SendAlertAsync("제작 OCR 장기 대기", message, false);
                             });
-                        });
+                        }, completedIndices: restored?.CompletedIndices, skippedIndices: restored?.SkippedIndices);
                         journalLease.FinishQueue(queueResult.Completed, queueResult.Skipped);
+                        if (scheduled is not null) scheduled.Finished = queueResult.Skipped == 0;
                         Ui(() =>
                         {
                             _craftingPage.ClearCompletedQueue();
@@ -342,6 +361,10 @@ public sealed partial class MainForm
                             FinishCraftingTelegramStatus(_productionProgressSummary);
                             RefreshProductionDashboard();
                         });
+                    }
+                    catch (ProductionPriorityYieldException) when (scheduled is not null)
+                    {
+                        scheduled.Yielded = true;
                     }
                     catch (OperationCanceledException ex)
                     {

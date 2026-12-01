@@ -183,6 +183,19 @@ internal sealed class CraftingRestartSafetyJournal : IDisposable
         });
     }
 
+    // A live scheduler may continue only the exact run it voluntarily yielded.
+    // After a process restart there is no scheduler token and normal review applies.
+    internal CraftingRestartSnapshot ResumeScheduled(
+        string runId, CliIdentityContext identity)
+    {
+        EnsureOpen();
+        var saved = ReviewRequired;
+        if (saved is null || saved.RunId != runId || saved.PendingBatch is not null ||
+            !saved.Identity.HasDurableMultiIdentity || !saved.Identity.Matches(identity))
+            throw new InvalidOperationException("보류한 제작 장부 또는 캐릭터가 달라 이어갈 수 없습니다.");
+        return saved;
+    }
+
     internal void BeginBatch(
         int planIndex, CraftingPlan plan, int craftCount,
         long inventoryBefore, long expectedIncrease)

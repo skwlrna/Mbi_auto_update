@@ -1401,7 +1401,7 @@ internal sealed class CraftingScreen : ICraftingScreen
     }
 
     public async Task RecoverBatchPreparationAsync(
-        CraftingPlan plan,
+        CraftingPlan? plan,
         CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -1464,7 +1464,7 @@ internal sealed class CraftingScreen : ICraftingScreen
                 continue;
             }
 
-            if (await IsProductDetailAsync(frame, plan.DisplayName, ct))
+            if (plan is not null && await IsProductDetailAsync(frame, plan.DisplayName, ct))
             {
                 stableNeutralFrames = 0;
                 Log?.Invoke(

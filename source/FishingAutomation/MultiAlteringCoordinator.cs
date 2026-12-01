@@ -662,7 +662,7 @@ internal sealed class MultiAlteringCoordinator
         Action<MultiAlteringReadQuarantineSnapshot>? reportReadQuarantine = null,
         Action<string>? reportLongWaitAdvisory = null,
         Func<AlteringPlan, string, CancellationToken, Task>? resumeDeferredIntermediate = null,
-        Func<bool>? stopAfterItem = null)
+        Func<bool>? stopAfterItem = null, Func<bool>? shouldYield = null)
     {
         ArgumentNullException.ThrowIfNull(plans);
         ArgumentNullException.ThrowIfNull(runBatch);
@@ -811,10 +811,33 @@ internal sealed class MultiAlteringCoordinator
             stalledFacilities[facility] = error;
         }
 
+        async Task WaitForPriorityBoundaryAsync(IReadOnlyList<AlteringWork> observed)
+        {
+            if (shouldYield?.Invoke() != true) return;
+
+            var facilities = orderedFacilities.Concat(waitingForDependency.Values)
+                .Distinct(StringComparer.Ordinal).ToArray();
+            Log?.Invoke("[스케줄러] 가공 신규 등록 중지 · 현재 배치 완료 확인 중");
+            while (shouldYield())
+            {
+                ct.ThrowIfCancellationRequested();
+                var running = observed.Where(work =>
+                    !work.IsCompleted && facilities.Contains(work.FacilityName, StringComparer.Ordinal)).ToArray();
+                if (running.Length == 0)
+                    throw new MultiAlteringBoundaryStopException();
+                foreach (var lane in running.GroupBy(work => work.FacilityName))
+                    idleWatchdog.Observe(lane.Key, lane.ToArray());
+                await delay(TimeSpan.FromSeconds(5), ct);
+                observed = await readWorks(ct);
+            }
+        }
+
         while (completed.Count < plans.Count)
         {
             ct.ThrowIfCancellationRequested();
             var works = await readWorks(ct);
+            if (shouldYield is not null)
+                await WaitForPriorityBoundaryAsync(works);
             bool acted = false;
             bool justResumedDependency = false;
 
@@ -1205,6 +1228,8 @@ internal sealed class MultiAlteringCoordinator
                     RestoreCompleted();
                     if (PendingCount(facility) == 0) break;
                     works = await readWorks(ct);
+                    if (shouldYield is not null)
+                        await WaitForPriorityBoundaryAsync(works);
                     facilityWorks = works.Where(x => x.FacilityName == facility).ToArray();
                     _laneState?.Observe(facility, facilityWorks, allowShrink: false);
                     bool completedLaneNeedsCollection =

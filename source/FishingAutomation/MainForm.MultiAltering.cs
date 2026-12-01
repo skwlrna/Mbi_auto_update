@@ -23,7 +23,8 @@ public sealed partial class MainForm
         bool confirmedSingleCharacterResume = false,
         bool remoteOrder = false,
         Action<AlteringPlan, long>? reportConfirmedQuantity = null,
-        CancellationToken parentToken = default)
+        CancellationToken parentToken = default,
+        ScheduledAlteringRun? scheduled = null)
     {
         if (_multiAlteringRunning || parentToken.IsCancellationRequested)
             return false;
@@ -44,6 +45,8 @@ public sealed partial class MainForm
         // A coordinator worker must not read ComboBox controls.
         string combinedAbyssDungeonName = SelectedAbyssDungeon;
         string combinedAbyssTargetId = SelectedAbyssTargetId;
+        bool scheduledYield = false;
+        string? scheduledDirectory = null;
         bool completed = false;
         bool reachedTarget = false;
         MultiAlteringBatchStore? batchStore = null;
@@ -184,6 +187,7 @@ public sealed partial class MainForm
                 _log.Write("[다중가공] 독립 신규 장부 생성 · " + sessionDir +
                     " · 과거 F05 미확정 기록 변경 없음");
             }
+            scheduledDirectory = sessionDir;
             // A new CLI observation rebuilds physical slot state for this run.
             currentWorks = await rawAlteringData.WorksAsync(token);
             _log.Write($"[다중가공] 배치 식별 · {batchStore.BatchId} · 완료 기록 {batchStore.CompletedPlans(plans).Count}/{plans.Count}");
@@ -196,6 +200,7 @@ public sealed partial class MainForm
                 _log.Write("[다중가공] 전체 완료 확정 기록 복원 · 게임 입력 없이 정리만 완료");
                 SetStatus("다중가공 완료", Green);
                 completed = true;
+                if (scheduled is not null) scheduled.Finished = true;
                 return true;
             }
 
@@ -1067,10 +1072,13 @@ public sealed partial class MainForm
                 }),
                 resumeDeferredIntermediate: (parentPlan, facility, coordinatorCt) =>
                     dependencyScheduler.ResumeSuspendedAsync(facility, coordinatorCt),
-                stopAfterItem: () => _stopAfterAlteringItem), token);
+                stopAfterItem: () => _stopAfterAlteringItem,
+                shouldYield: scheduled is null ? null : () =>
+                    !_stopAfterAlteringItem && (scheduledYield = scheduled.ShouldYield())), token);
 
             await Task.Run(() => { batchStore.Complete(); batchStore.Cleanup(); }, token);
             completed = true;
+            if (scheduled is not null) scheduled.Finished = true;
             int rawExhaustedCount = plans.Count(p =>
                 batchStore.Session(p).MultiState == MultiAlteringItemState.RawMaterialExhausted);
             _productionCurrentQuantity = progress.Values.Sum();
@@ -1094,6 +1102,12 @@ public sealed partial class MainForm
                 reachedTarget = true;
             }
 
+        }
+        catch (MultiAlteringBoundaryStopException) when (scheduledYield && !_stopAfterAlteringItem && scheduled is not null && batchStore is not null)
+        {
+            scheduled.Resume = new SchedulerAlteringResumeSelection(
+                plans, scheduledDirectory!, batchStore.BatchId, confirmedSingleCharacterResume);
+            scheduled.Yielded = true;
         }
         catch (MultiAlteringBoundaryStopException)
         {

@@ -9,6 +9,23 @@ static void Assert(bool condition, string message)
     Console.WriteLine("PASS " + message);
 }
 
+var priority = ProductionTimePriority.Default;
+priority.Validate();
+Assert(priority.ForTime(new TimeOnly(0, 59)) == ProductionPriority.Altering &&
+       priority.ForTime(new TimeOnly(1, 0)) == ProductionPriority.Crafting &&
+       priority.ForTime(new TimeOnly(7, 0)) == ProductionPriority.Altering,
+    "time priority applies at each boundary and wraps across midnight");
+bool duplicateTimeRejected = false;
+try
+{
+    (priority with { Periods = [priority.Periods[0], priority.Periods[0]] }).Validate();
+}
+catch (InvalidDataException)
+{
+    duplicateTimeRejected = true;
+}
+Assert(duplicateTimeRejected, "duplicate time priority starts are rejected");
+
 static AlteringWork Work(long seconds, bool completed = false)
     => new("가죽", "가죽 가공 시설",
         completed ? "Completed" : "InProgress", completed, seconds);
