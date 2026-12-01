@@ -35,6 +35,10 @@ internal static class CraftingRestartSafetyTests
                 var beforeReview = recovered.ReviewRequired;
                 check(beforeReview?.PendingBatch is not null && !beforeReview.Completed,
                     "unconfirmed craft remains pending after process restart");
+                bool scheduleBlocked = false;
+                try { recovered.ResumeScheduled(beforeReview!.RunId, identity); }
+                catch (InvalidOperationException) { scheduleBlocked = true; }
+                check(scheduleBlocked, "time priority cannot resume an unconfirmed craft click");
                 bool refused = false;
                 try { recovered.StartFresh(new[] { first }, identity); }
                 catch (InvalidOperationException) { refused = true; }
@@ -61,6 +65,9 @@ internal static class CraftingRestartSafetyTests
                 check(missingProofBlocked && recovered.ReviewRequired?.PendingBatch is not null,
                     "insufficient post-click inventory evidence cannot clear pending intent");
                 recovered.ConfirmBatch(0, first, 70);
+                var paused = recovered.ResumeScheduled(recovered.ReviewRequired!.RunId, identity);
+                check(paused.ConfirmedCredits.Single().ConfirmedOutput == 10,
+                    "time priority restores the exact run's confirmed output");
                 recovered.MarkPlanCompleted(0, first);
                 recovered.FinishQueue(1, 0);
                 check(recovered.ReviewRequired is null,

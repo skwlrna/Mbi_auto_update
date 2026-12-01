@@ -26,6 +26,33 @@ catch (InvalidDataException)
 }
 Assert(duplicateTimeRejected, "duplicate time priority starts are rejected");
 
+{
+    int waits = 0, drains = 0, newBatches = 0;
+    bool yielded = false;
+    var plan = new AlteringPlan("가죽 가공 시설", "가죽", 100, 10, false);
+    try
+    {
+        await new MultiAlteringCoordinator().RunAsync([plan],
+            (_, _, _) => { newBatches++; return Task.FromResult(false); },
+            _ => Task.FromResult<IReadOnlyList<AlteringWork>>([Work(5, waits > 0)]),
+            (_, _) => { waits++; return Task.CompletedTask; },
+            CancellationToken.None,
+            shouldYield: () => true,
+            drainPriorityBatch: (works, _) =>
+            {
+                Assert(works.All(work => work.IsCompleted), "priority receipt waits for the full batch");
+                drains++;
+                return Task.CompletedTask;
+            });
+    }
+    catch (MultiAlteringBoundaryStopException)
+    {
+        yielded = true;
+    }
+    Assert(yielded && waits == 1 && drains == 1 && newBatches == 0,
+        "priority handoff drains the existing altering batch without new registration");
+}
+
 static AlteringWork Work(long seconds, bool completed = false)
     => new("가죽", "가죽 가공 시설",
         completed ? "Completed" : "InProgress", completed, seconds);

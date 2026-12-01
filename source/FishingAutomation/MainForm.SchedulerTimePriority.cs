@@ -17,7 +17,7 @@ public sealed partial class MainForm
     {
         internal Func<bool> ShouldYield { get; } = shouldYield;
         internal SchedulerAlteringResumeSelection? Resume { get; set; }
-        internal bool Finished { get; set; }
+        internal bool HasUnresolvedInput { get; set; }
         internal bool Yielded { get; set; }
     }
 
@@ -92,6 +92,8 @@ public sealed partial class MainForm
             if (_activeMode is not null)
                 throw new InvalidOperationException("현재 작업의 입력권 반환을 확인하지 못했습니다.");
             if (!craftPending && !alterPending) break;
+            if (!useCrafting && altering.HasUnresolvedInput)
+                throw new InvalidOperationException("가공 접수 또는 수령 기록이 미확정입니다. 공용 가공 시설을 보호하기 위해 작업을 보류했습니다.");
 
             _schedulerMonitor.Advance("handoff");
             // Reuse the production recovery path with two positive field HUD
