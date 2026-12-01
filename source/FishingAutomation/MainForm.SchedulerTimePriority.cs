@@ -4,17 +4,23 @@ namespace FishingAutomation;
 
 public sealed partial class MainForm
 {
-    private sealed class ScheduledCraftingRun(CraftingPlan[] plans, Func<bool> shouldYield)
+    private bool _timePriorityCraftPending;
+    private bool _timePriorityAlterPending;
+
+    private sealed class ScheduledCraftingRun(
+        CraftingPlan[] plans, CliIdentityContext identity, Func<bool> shouldYield)
     {
         internal CraftingPlan[] Plans { get; } = plans;
+        internal CliIdentityContext Identity { get; } = identity;
         internal Func<bool> ShouldYield { get; } = shouldYield;
         internal string? RunId { get; set; }
         internal bool Finished { get; set; }
         internal bool Yielded { get; set; }
     }
 
-    private sealed class ScheduledAlteringRun(Func<bool> shouldYield)
+    private sealed class ScheduledAlteringRun(CliIdentityContext identity, Func<bool> shouldYield)
     {
+        internal CliIdentityContext Identity { get; } = identity;
         internal Func<bool> ShouldYield { get; } = shouldYield;
         internal SchedulerAlteringResumeSelection? Resume { get; set; }
         internal bool HasUnresolvedInput { get; set; }
@@ -34,9 +40,9 @@ public sealed partial class MainForm
         // Use the durable identity required by the existing alteration resume
         // contract before exposing either worker to a scheduled handoff.
         var identity = await CliIdentityGuard.CaptureForMultiAlteringAsync(_cli, token);
-        var crafting = new ScheduledCraftingRun(craftingPlans,
+        var crafting = new ScheduledCraftingRun(craftingPlans, identity.Baseline,
             () => alterPending && priority.Current == ProductionPriority.Altering);
-        var altering = new ScheduledAlteringRun(
+        var altering = new ScheduledAlteringRun(identity.Baseline,
             () => craftPending && priority.Current == ProductionPriority.Crafting)
         {
             Resume = resume
@@ -49,6 +55,8 @@ public sealed partial class MainForm
             await identity.VerifyAsync(token);
             _runError = null;
             bool useCrafting = craftPending && (!alterPending || priority.Current == ProductionPriority.Crafting);
+            _timePriorityCraftPending = craftPending;
+            _timePriorityAlterPending = alterPending;
             bool paused;
             if (useCrafting)
             {

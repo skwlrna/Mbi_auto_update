@@ -147,8 +147,13 @@ public sealed partial class MainForm
             }
             string preferred = SavedTimePriority.Current == ProductionPriority.Crafting ? "제작" : "가공";
             string? active = running ? _owner._activeMode : null;
+            bool nextIsCraft = active == "가공" && preferred == "제작" && _owner._timePriorityCraftPending;
+            bool nextIsAlter = active == "제작" && preferred == "가공" && _owner._timePriorityAlterPending;
+            string activity = nextIsCraft || nextIsAlter
+                ? $"이번 배치가 끝나면 {preferred}으로 전환"
+                : _owner._productionProgressSummary;
             _priorityStatus.Text = active is "제작" or "가공"
-                ? $"현재 {preferred} 우선 · {active} 실행 중\n{_owner._productionProgressSummary}"
+                ? $"현재 {preferred} 우선 · {active} 실행 중\n{activity}"
                 : $"현재 {preferred} 우선 · {(_owner._schedulerRunning ? "작업 확인 중" : "대기 중")}";
         }
     }

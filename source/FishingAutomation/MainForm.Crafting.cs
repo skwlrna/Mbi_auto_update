@@ -64,6 +64,8 @@ public sealed partial class MainForm
             plan = queue[0];
 
             var identity = await CliIdentityGuard.CaptureAsync(_cli, prepareToken);
+            if (scheduled is not null && !scheduled.Identity.Matches(identity.Baseline))
+                throw new InvalidOperationException("스케줄러 시작 후 캐릭터가 바뀌어 작업을 중단했습니다.");
             if (_cancelStart || IsDisposed) return;
             _log.Write("[제작] 캐릭터 문맥 저장 · " + identity.Description);
 

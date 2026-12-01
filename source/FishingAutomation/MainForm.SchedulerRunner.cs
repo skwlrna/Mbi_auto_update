@@ -222,6 +222,7 @@ public sealed partial class MainForm
             _log.Write("[스케줄러 통계] " + _schedulerMonitor.LastRunSummary);
             _combinedAlteringRequested = false;
             _schedulerRunning = false;
+            _timePriorityCraftPending = _timePriorityAlterPending = false;
             // A stopped child retains its own durable ledger; we only drop
             // this UI scheduler's in-memory cancellation token.
             _schedulerCts?.Dispose();

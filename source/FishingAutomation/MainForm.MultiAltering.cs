@@ -107,6 +107,8 @@ public sealed partial class MainForm
             var gatheringData = new GatheringCliData(_cli);
             var identity = await CliIdentityGuard.CaptureForMultiAlteringAsync(
                 _cli, token, allowLimitedFreshTest: true);
+            if (scheduled is not null && !scheduled.Identity.Matches(identity.Baseline))
+                throw new InvalidOperationException("스케줄러 시작 후 캐릭터가 바뀌어 작업을 중단했습니다.");
             singleCharacterMode = !identity.Baseline.HasDurableMultiIdentity;
             _log.Write("[다중가공] 캐릭터 문맥 저장 · " + identity.Description);
             _alteringPage.CharacterStatus = isResume ? "이전 작업 재개 확인" :
