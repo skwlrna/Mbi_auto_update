@@ -126,13 +126,12 @@ internal sealed class CraftingAutomation
                 Gained, plan.TargetQuantity, CompletedCrafts, requiredCrafts,
                 $"다음 {batchCrafts}회 퀘스트 준비"));
 
-            await PrepareBatchWithRecoveryAsync(plan, batchCrafts, requiredCrafts, ct);
-
+            // The last quest interaction can already start crafting.
             long beforeCraft = await _data.ItemCountAsync(plan.DisplayName, ct);
+            await PrepareBatchWithRecoveryAsync(plan, batchCrafts, requiredCrafts, ct);
             long expectedMinimum = checked((long)batchCrafts * plan.ProducedPerCraft);
-            // Atomic disk intent BEFORE the first potentially effective craft
-            // input. An F10/crash after this point leaves an unresolved attempt
-            // that must NEVER silently restart from the original full target.
+            // Record intent before the final craft or result confirmation.
+            // The run manifest already blocks fresh replay during quest preparation.
             restartJournal?.BeginBatch(
                 planIndex, plan, batchCrafts, beforeCraft, expectedMinimum);
             var workTicket = _workFence.Begin("craft:" + plan.DisplayName);
