@@ -82,7 +82,7 @@ internal sealed class ProductionStageMachine
                     ProductionStage.Process or ProductionStage.VerifyInventory,
             ProductionStage.Travel =>
                 to is ProductionStage.Detail or ProductionStage.Process or
-                    ProductionStage.VerifyInventory,
+                    ProductionStage.VerifyInventory or ProductionStage.Complete,
             ProductionStage.Process =>
                 to is ProductionStage.VerifyInventory or ProductionStage.Complete,
             ProductionStage.VerifyInventory =>

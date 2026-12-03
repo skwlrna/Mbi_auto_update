@@ -1677,6 +1677,13 @@ internal sealed class CraftingScreen : ICraftingScreen
             ct.ThrowIfCancellationRequested();
 
             using var frame = Capture(ct);
+            if (await HasCraftResultHeaderAsync(frame, ct))
+            {
+                using var result = Capture(ct);
+                await ConfirmEarlyCraftResultAsync(result, plan.DisplayName, ct);
+                return;
+            }
+
             bool craftReady = await HasTwoFreshCraftReadyFramesAsync(frame, ct);
 
             if (craftReady)
@@ -1685,6 +1692,13 @@ internal sealed class CraftingScreen : ICraftingScreen
                 // An independent final capture guards against a disappeared
                 // popup after CLI reads. No stale bitmap can authorize Space.
                 using var immediate = Capture(ct);
+                if (await HasCraftResultHeaderAsync(immediate, ct))
+                {
+                    using var result = Capture(ct);
+                    await ConfirmEarlyCraftResultAsync(result, plan.DisplayName, ct);
+                    return;
+                }
+
                 if (!HasCraftReadyWithStationTransition(immediate))
                     continue;
                 _stage.Move(ProductionStage.Process, $"{plan.DisplayName} {craftCount}회 제작");
@@ -1707,6 +1721,24 @@ internal sealed class CraftingScreen : ICraftingScreen
         throw Fail(
             failed,
             "재료 확보 후 게임 자동 복귀를 기다렸지만 제작대의 제작하기 버튼이 열린 제작창을 확인하지 못했습니다.");
+    }
+
+    private async Task<bool> HasCraftResultHeaderAsync(Bitmap frame, CancellationToken ct)
+        => await FindUniqueAsync(frame, CraftingHubLayout.CraftCompletionHeaderArea,
+            "제작 완료", ct) is not null;
+
+    private async Task ConfirmEarlyCraftResultAsync(Bitmap frame, string name, CancellationToken ct)
+    {
+        var productArea = new Rectangle(150, 340, 500, 485);
+        if (!await HasCraftResultHeaderAsync(frame, ct) ||
+            await FindUniqueAsync(frame, CraftingHubLayout.CraftCompletionConfirmArea, "확인", ct) is null ||
+            !(await _ui.Ocr.ReadLinesAsync(frame, productArea, 2, ct)).Any(line =>
+                FuzzyText.Normalize(line.ReadText ?? "") == FuzzyText.Normalize(name)))
+            throw Fail(frame, "제작 완료창의 품목 또는 확인 버튼 미확인 · 중복 제작 차단");
+
+        _stage.Move(ProductionStage.Complete, $"{name} 제작 완료");
+        _ui.TapFresh(0x39, ct);
+        Log?.Invoke($"[제작] 복귀 대기 중 {name} 결과창 확인 · Space 1회 · 장부 확정 전 재고 검증");
     }
 
     private async Task FinishDirectCraftAsync(
