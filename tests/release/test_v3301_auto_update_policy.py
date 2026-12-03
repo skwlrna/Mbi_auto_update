@@ -17,7 +17,8 @@ class V3301ProductionReleaseSafety(unittest.TestCase):
         self.assertIn("HasCampfireStationActionAsync(frame, plan.DisplayName, ct)", direct)
         final_check = direct.index("HasCampfireStationActionAsync(immediate, plan.DisplayName, ct)")
         self.assertLess(final_check, direct.index("_ui.ClickFresh("))
-        self.assertIn("TryConfirmDirectCraftResultAsync", direct)
+        self.assertIn('verifyCampfireButton || plan.DisplayName == "캠프파이어 키트"', direct)
+        self.assertIn("checkEarlyResult && await TryConfirmDirectCraftResultAsync(frame", direct)
         match = code.split("private async Task<bool> HasCampfireStationActionAsync(", 1)[1].split(
             "private async Task<bool> TryConfirmDirectCraftResultAsync(", 1)[0]
         self.assertIn("HasCraftActionLabelAsync(frame, ct)", match)

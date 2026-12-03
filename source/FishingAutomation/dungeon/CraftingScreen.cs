@@ -1749,6 +1749,7 @@ internal sealed class CraftingScreen : ICraftingScreen
         _stage.Move(ProductionStage.Travel, $"{plan.DisplayName} 제작대 도착 대기");
         bool verifyCampfireButton =
             plan.DisplayName is "숙련 캠프파이어 키트" or "전문 캠프파이어 키트";
+        bool checkEarlyResult = verifyCampfireButton || plan.DisplayName == "캠프파이어 키트";
         DateTime deadline = DateTime.UtcNow.AddMinutes(3);
 
         while (DateTime.UtcNow < deadline)
@@ -1756,7 +1757,7 @@ internal sealed class CraftingScreen : ICraftingScreen
             ct.ThrowIfCancellationRequested();
 
             using var frame = Capture(ct);
-            if (verifyCampfireButton && await TryConfirmDirectCraftResultAsync(frame, plan.DisplayName, ct))
+            if (checkEarlyResult && await TryConfirmDirectCraftResultAsync(frame, plan.DisplayName, ct))
                 return;
 
             bool craftReady = verifyCampfireButton
@@ -1767,7 +1768,7 @@ internal sealed class CraftingScreen : ICraftingScreen
             {
                 long inventoryBefore = await _data.InventoryOnlyCountAsync(plan.DisplayName, ct);
                 using var immediate = Capture(ct);
-                if (verifyCampfireButton && await TryConfirmDirectCraftResultAsync(immediate, plan.DisplayName, ct))
+                if (checkEarlyResult && await TryConfirmDirectCraftResultAsync(immediate, plan.DisplayName, ct))
                     return;
                 if (verifyCampfireButton)
                 {
