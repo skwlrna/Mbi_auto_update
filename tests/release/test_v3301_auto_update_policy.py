@@ -17,18 +17,37 @@ class V3301ProductionReleaseSafety(unittest.TestCase):
         self.assertIn("HasCampfireStationActionAsync(frame, plan.DisplayName, ct)", direct)
         final_check = direct.index("HasCampfireStationActionAsync(immediate, plan.DisplayName, ct)")
         self.assertLess(final_check, direct.index("_ui.ClickFresh("))
-        self.assertIn('verifyCampfireButton || plan.DisplayName == "캠프파이어 키트"', direct)
-        self.assertIn("checkEarlyResult && await TryConfirmDirectCraftResultAsync(frame", direct)
+        self.assertIn("verifyCampfireButton && await TryConfirmDirectCraftResultAsync(frame", direct)
         match = code.split("private async Task<bool> HasCampfireStationActionAsync(", 1)[1].split(
             "private async Task<bool> TryConfirmDirectCraftResultAsync(", 1)[0]
         self.assertIn("HasCraftActionLabelAsync(frame, ct)", match)
         self.assertIn("displayName, ct", match)
         self.assertNotIn("HasCraftReadyWithStationTransition", match)
 
+    def test_regular_campfire_quest_defers_input_until_field_completion_path(self):
+        code = read("source/FishingAutomation/dungeon/CraftingScreen.cs")
+        quest = code.split("if (allReady)", 1)[1].split("_stage.Move(ProductionStage.ReadQuest", 1)[0]
+        self.assertLess(quest.index("_fieldCampfireQuestReady = true"), quest.index("_ui.ClickFresh"))
+        dispatch = code.split("public async Task ReturnToStationAndCraftAsync", 1)[1]
+        self.assertLess(dispatch.index("await FinishFieldCampfireAsync"), dispatch.index("stationDeadline"))
+        field = code.split("private async Task FinishFieldCampfireAsync", 1)[1].split(
+            "private async Task<DetectionResult?>", 1)[0]
+        self.assertEqual(field.count("ClickFresh(CraftingHubLayout.ProductionQuestTopPoint"), 1)
+        self.assertIn("evidence.ProductMatches && previousMatched", field)
+        self.assertIn("ProductionConfirmationVisual.HasBoundedGreenButton", field)
+        self.assertNotIn("HasCraftResultHeaderAsync", field)
+
     def test_version_and_real_game_state_are_explicit(self):
         current = read("source/FishingAutomation/UpdateManager.cs")
         project = read("source/FishingAutomation/FishingAutomation.csproj")
-        if 'CurrentVersion = "V3.3.59"' in current:
+        if 'CurrentVersion = "V3.3.60"' in current:
+            expected = ("3.3.60", "3.3.60.0", "3.3.60.0")
+            workflow = read(".github/workflows/release-v3360-auto-update.yml")
+            for marker in ("gh release create V3.3.60",
+                           "tests/altering/Regression.csproj",
+                           "No successful production CI for current main SHA"):
+                self.assertIn(marker, workflow)
+        elif 'CurrentVersion = "V3.3.59"' in current:
             expected = ("3.3.59", "3.3.59.0", "3.3.59.0")
             workflow = read(".github/workflows/release-v3359-auto-update.yml")
             for marker in ("gh release create V3.3.59",
