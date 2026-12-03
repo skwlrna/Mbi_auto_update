@@ -12,6 +12,8 @@ internal sealed class CraftingScreen : ICraftingScreen
     private string? _activeCraftingRecipe;
     private CraftingPlan? _registeredFoodPlan;
     private IReadOnlyList<CraftingFoodIngredient>? _registeredFoodBatch;
+    private const string FieldCampfireRecipe = "캠프파이어 키트";
+    private bool _fieldCampfireQuestReady;
     private string? _directCraftPendingName;
     private int _directCraftPendingCount;
     // The original detail screen must visibly transition before the same
@@ -76,6 +78,7 @@ internal sealed class CraftingScreen : ICraftingScreen
         }
         _directCraftBeforeTravel?.Dispose();
         _directCraftBeforeTravel = null;
+        _fieldCampfireQuestReady = false;
         _directCraftPendingName = null;
         _directCraftPendingCount = 0;
         _lastNamedDeficitRecipe = null;
@@ -177,6 +180,8 @@ internal sealed class CraftingScreen : ICraftingScreen
             _stage.Move(ProductionStage.Travel, $"{plan.DisplayName} {craftCount}회 제작하러 가기");
             _directCraftPendingName = plan.DisplayName;
             _directCraftPendingCount = craftCount;
+            if (plan.DisplayName == FieldCampfireRecipe)
+                return;
 
             _directCraftBeforeTravel?.Dispose();
             _directCraftBeforeTravel = Capture(ct);
@@ -654,6 +659,14 @@ internal sealed class CraftingScreen : ICraftingScreen
             }
             if (allReady)
             {
+                if (plan.DisplayName == FieldCampfireRecipe)
+                {
+                    _fieldCampfireQuestReady = true;
+                    ClearQuestDeficits();
+                    Log?.Invoke("[제작] 일반 캠프파이어 재료 확보 · 배치 기록 후 현장 제작 퀘스트 입력 예정");
+                    return Array.Empty<CraftingQuestDeficit>();
+                }
+
                 // Recheck after inventory queries: navigation may already have completed.
                 using var latest = Capture(ct);
                 if (!await HasCraftActionLabelAsync(latest, ct))
@@ -1406,6 +1419,7 @@ internal sealed class CraftingScreen : ICraftingScreen
     {
         ct.ThrowIfCancellationRequested();
 
+        _fieldCampfireQuestReady = false;
         _directCraftPendingName = null;
         _directCraftPendingCount = 0;
         _lastSingleQuestDeficit = null;
@@ -1659,6 +1673,12 @@ internal sealed class CraftingScreen : ICraftingScreen
 
     public async Task ReturnToStationAndCraftAsync(CraftingPlan plan, int craftCount, CancellationToken ct)
     {
+        if (plan.DisplayName == FieldCampfireRecipe)
+        {
+            await FinishFieldCampfireAsync(ct);
+            return;
+        }
+
         if (string.Equals(_directCraftPendingName, plan.DisplayName, StringComparison.Ordinal) &&
             _directCraftPendingCount == craftCount)
         {
@@ -1749,7 +1769,7 @@ internal sealed class CraftingScreen : ICraftingScreen
         _stage.Move(ProductionStage.Travel, $"{plan.DisplayName} 제작대 도착 대기");
         bool verifyCampfireButton =
             plan.DisplayName is "숙련 캠프파이어 키트" or "전문 캠프파이어 키트";
-        bool checkEarlyResult = verifyCampfireButton || plan.DisplayName == "캠프파이어 키트";
+
         DateTime deadline = DateTime.UtcNow.AddMinutes(3);
 
         while (DateTime.UtcNow < deadline)
@@ -1757,7 +1777,7 @@ internal sealed class CraftingScreen : ICraftingScreen
             ct.ThrowIfCancellationRequested();
 
             using var frame = Capture(ct);
-            if (checkEarlyResult && await TryConfirmDirectCraftResultAsync(frame, plan.DisplayName, ct))
+            if (verifyCampfireButton && await TryConfirmDirectCraftResultAsync(frame, plan.DisplayName, ct))
                 return;
 
             bool craftReady = verifyCampfireButton
@@ -1768,7 +1788,7 @@ internal sealed class CraftingScreen : ICraftingScreen
             {
                 long inventoryBefore = await _data.InventoryOnlyCountAsync(plan.DisplayName, ct);
                 using var immediate = Capture(ct);
-                if (checkEarlyResult && await TryConfirmDirectCraftResultAsync(immediate, plan.DisplayName, ct))
+                if (verifyCampfireButton && await TryConfirmDirectCraftResultAsync(immediate, plan.DisplayName, ct))
                     return;
                 if (verifyCampfireButton)
                 {
@@ -1875,6 +1895,79 @@ internal sealed class CraftingScreen : ICraftingScreen
         }
 
         return null;
+    }
+
+    private async Task FinishFieldCampfireAsync(CancellationToken ct)
+    {
+        var evidence = await ReadFieldCampfireResultAsync(ct);
+        if (_directCraftPendingName == FieldCampfireRecipe && !evidence.ConfirmVisible)
+        {
+            using var detail = Capture(ct);
+            if (!HasCraftReadyActionVisual(detail) ||
+                !(await HasCraftActionLabelAsync(detail, ct) ||
+                  (await _ui.Ocr.FindCompactLabelAsync(detail, CraftingHubLayout.CraftActionButtonArea,
+                      "제작하러 가기", ct)).Found) ||
+                !await IsProductDetailAsync(detail, FieldCampfireRecipe, ct))
+                throw Fail(detail, "일반 캠프파이어의 현장 제작 버튼 또는 품목 미확인");
+            _stage.Move(ProductionStage.Process, "일반 캠프파이어 현장 제작");
+            _ui.ClickFresh(CraftingHubLayout.CraftGoButtonPoint, ct);
+            Log?.Invoke("[제작] 일반 캠프파이어 제작하기 1회 클릭 · 현장 제작 결과 대기");
+        }
+        if (_fieldCampfireQuestReady && !evidence.ConfirmVisible)
+        {
+            await CloseOverlayAsync(ct);
+            await Task.Delay(CraftingHubLayout.ProductionQuestListSettleDelayMs, ct);
+            evidence = await ReadFieldCampfireResultAsync(ct);
+            if (!evidence.ConfirmVisible)
+            {
+                _stage.Move(ProductionStage.Travel, "일반 캠프파이어 현장 제작 시작");
+                _ui.ClickFresh(CraftingHubLayout.ProductionQuestTopPoint, ct);
+                Log?.Invoke("[제작] 일반 캠프파이어 퀘스트 1회 클릭 · 현장 제작 결과 대기");
+            }
+        }
+        _fieldCampfireQuestReady = false;
+
+        bool previousMatched = false;
+        bool sawConfirm = false;
+        var deadline = DateTime.UtcNow.AddMinutes(3);
+        while (DateTime.UtcNow < deadline)
+        {
+            ct.ThrowIfCancellationRequested();
+            sawConfirm |= evidence.ConfirmVisible;
+            if (evidence.ProductMatches && previousMatched)
+            {
+                _stage.Move(ProductionStage.VerifyInventory, "일반 캠프파이어 현장 제작 결과 확인");
+                _ui.TapFresh(0x39, ct);
+                _stage.Move(ProductionStage.Complete, "일반 캠프파이어 완료창 확인");
+                ClearDirectCraftState();
+                Log?.Invoke("[제작] 일반 캠프파이어 완료창 2회 확인 · Space 1회 · 실제 재고 검증");
+                return;
+            }
+
+            previousMatched = evidence.ProductMatches;
+            await Task.Delay(350, ct);
+            evidence = await ReadFieldCampfireResultAsync(ct);
+        }
+
+        using var failed = Capture(ct);
+        throw Fail(failed, sawConfirm
+            ? "현장 제작 완료창의 일반 캠프파이어 품목 미확인 · 퀘스트 재입력 없음"
+            : "현장 제작 완료창 미인식 · 퀘스트 재입력 없음");
+    }
+
+    private async Task<(bool ConfirmVisible, bool ProductMatches)> ReadFieldCampfireResultAsync(
+        CancellationToken ct)
+    {
+        using var frame = Capture(ct);
+        if (!ProductionConfirmationVisual.HasBoundedGreenButton(frame, 900))
+            return (false, false);
+        var confirm = await _ui.Ocr.FindCompactLabelAsync(
+            frame, new Rectangle(170, 913, 460, 70), "확인", ct);
+        if (!confirm.Found) return (false, false);
+
+        var product = await _ui.Ocr.FindCompactLabelAsync(
+            frame, new Rectangle(320, 505, 160, 235), FieldCampfireRecipe, ct);
+        return (true, product.Found);
     }
 
     private async Task<DetectionResult?> FindQuestStageAsync(
