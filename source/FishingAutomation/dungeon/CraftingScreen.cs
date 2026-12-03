@@ -1780,7 +1780,7 @@ internal sealed class CraftingScreen : ICraftingScreen
                 _stage.Move(ProductionStage.Process, $"{plan.DisplayName} {craftCount}회 직접 제작");
                 _ui.ClickFresh(CraftingHubLayout.CraftGoButtonPoint, ct); // 제작하기
                 Log?.Invoke(
-                    $"[제작] 제작대 도착 · 제작하기 버튼 재확인 · 기존 {craftCount}회 유지 · 제작하기 클릭 · 완료판정 재고기준={inventoryBefore}");
+                    $"[제작] 제작대 도착 · 제작하기 버튼 즉시 확인 · 기존 {craftCount}회 유지 · 제작하기 클릭 · 완료판정 재고기준={inventoryBefore}");
                 await WaitForCompletionAsync(plan.DisplayName, inventoryBefore, ct);
                 ClearDirectCraftState();
                 return;
