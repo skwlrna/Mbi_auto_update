@@ -9,10 +9,32 @@ def read(path):
     return (ROOT / path).read_text(encoding="utf-8")
 
 class V3301ProductionReleaseSafety(unittest.TestCase):
+    def test_campfire_station_checks_exact_product_and_action_before_input(self):
+        code = read("source/FishingAutomation/dungeon/CraftingScreen.cs")
+        direct = code.split("private async Task FinishDirectCraftAsync(", 1)[1].split(
+            "private async Task<bool> HasCampfireStationActionAsync(", 1)[0]
+        self.assertIn('"숙련 캠프파이어 키트" or "전문 캠프파이어 키트"', direct)
+        self.assertIn("HasCampfireStationActionAsync(frame, plan.DisplayName, ct)", direct)
+        final_check = direct.index("HasCampfireStationActionAsync(immediate, plan.DisplayName, ct)")
+        self.assertLess(final_check, direct.index("_ui.ClickFresh("))
+        self.assertIn("TryConfirmDirectCraftResultAsync", direct)
+        match = code.split("private async Task<bool> HasCampfireStationActionAsync(", 1)[1].split(
+            "private async Task<bool> TryConfirmDirectCraftResultAsync(", 1)[0]
+        self.assertIn("HasCraftActionLabelAsync(frame, ct)", match)
+        self.assertIn("displayName, ct", match)
+        self.assertNotIn("HasCraftReadyWithStationTransition", match)
+
     def test_version_and_real_game_state_are_explicit(self):
         current = read("source/FishingAutomation/UpdateManager.cs")
         project = read("source/FishingAutomation/FishingAutomation.csproj")
-        if 'CurrentVersion = "V3.3.58"' in current:
+        if 'CurrentVersion = "V3.3.59"' in current:
+            expected = ("3.3.59", "3.3.59.0", "3.3.59.0")
+            workflow = read(".github/workflows/release-v3359-auto-update.yml")
+            for marker in ("gh release create V3.3.59",
+                           "tests/altering/Regression.csproj",
+                           "No successful production CI for current main SHA"):
+                self.assertIn(marker, workflow)
+        elif 'CurrentVersion = "V3.3.58"' in current:
             expected = ("3.3.58", "3.3.58.0", "3.3.58.0")
             workflow = read(".github/workflows/release-v3358-auto-update.yml")
             for marker in ("gh release create V3.3.58",
