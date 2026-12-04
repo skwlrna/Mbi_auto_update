@@ -414,6 +414,13 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
                 return true;
             }
 
+            using var beforeEscape = await CaptureGameWindowAsync(ct);
+            if (!AbyssRewardVisualPolicy.DungeonRestartNoticeBounds(beforeEscape).IsEmpty)
+            {
+                Log?.Invoke("[던전 자동복구] 게임 재시작 안내 표시 중 -> ESC 생략");
+                return false;
+            }
+
             // Unknown screen only: one ESC is the last resort for this recovery attempt.
             Log?.Invoke("[던전 자동복구] 현재 화면 8초간 미확인 -> 최후 수단 ESC 1회 입력 후 재판별");
             _input.TapScanCode(0x01);
@@ -1109,6 +1116,9 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
                     NativeMethods.SetForegroundWindow(_hwnd);
                     _hwnd = await ResolveRequiredGameWindowAsync(ct);
 
+                    if (!IsAbyss && AbyssRewardVisualPolicy.DungeonRestartNoticeBounds(frame).Contains(found.Center))
+                        continue;
+
                     if (step.Target.Equals("retry", StringComparison.OrdinalIgnoreCase))
                     {
                         if (!AbyssRewardVisualPolicy.TryDetectDungeon(frame, out var retryArea, out var initialProof) ||
@@ -1147,7 +1157,11 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
                         await Task.Delay(Math.Max(900, _settings.ClickSettleMs), ct);
                         using var afterRetryFrame = await CaptureGameWindowAsync(ct);
                         if (AbyssRewardVisualPolicy.TryDetectDungeon(afterRetryFrame, out _, out var remainingProof))
+                        {
+                            if (!AbyssRewardVisualPolicy.DungeonRestartNoticeBounds(afterRetryFrame).IsEmpty)
+                                throw new InvalidOperationException("게임 재시작 안내 표시 중 · 다시 하기 클릭 후 화면 전환 없음");
                             throw new TimeoutException($"다시 하기 클릭 후 결과 화면 유지: {remainingProof}");
+                        }
 
                         Log?.Invoke("[던전 결과] 다시 하기 화면 이탈 확인");
                         return;
@@ -1254,7 +1268,7 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
             if (!alternativeClicked && step.ClickAlternativeThenWaitPrimary && !string.IsNullOrWhiteSpace(step.AlternativeTarget))
             {
                 var alt = await _detector.DetectAsync(step.AlternativeTarget, frame, ct);
-                if (alt.Found)
+                if (alt.Found && (IsAbyss || !AbyssRewardVisualPolicy.DungeonRestartNoticeBounds(frame).Contains(alt.Center)))
                 {
                     Log?.Invoke($"[{step.Name}] 기본 타깃 없음, 대체 타깃 '{step.AlternativeTarget}' 클릭");
                     NativeMethods.SetForegroundWindow(_hwnd);
@@ -1815,6 +1829,9 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
 
             if (!r.Found) continue;
 
+            if (!IsAbyss && AbyssRewardVisualPolicy.DungeonRestartNoticeBounds(frame).Contains(r.Center))
+                continue;
+
             if (m.Target.Equals("scene_skip", StringComparison.OrdinalIgnoreCase))
             {
                 Log?.Invoke($"[monitor] scene_skip 1/2 이미지 확인 ({r.Score:0.000}) -> 별도 프레임 재확인");
@@ -1824,7 +1841,8 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
                 var confirm = abyssRuntime
                     ? DetectAbyssSceneSkipOutline(confirmFrame)
                     : await _detector.DetectAsync(m.Target, confirmFrame, ct);
-                if (!confirm.Found)
+                if (!confirm.Found ||
+                    (!IsAbyss && AbyssRewardVisualPolicy.DungeonRestartNoticeBounds(confirmFrame).Contains(confirm.Center)))
                 {
                     Log?.Invoke("[monitor] scene_skip 2차 이미지 확인 실패 -> 클릭 취소");
                     continue;
