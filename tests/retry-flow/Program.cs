@@ -174,6 +174,22 @@ namespace DungeonVisionBot
      "Abyss accepts separated buttons on green background");
     Check(AbyssRewardVisualPolicy.TryDetectDungeon(dungeonResult, out var dungeonRetry, out _)
      && dungeonRetry.Contains(400, 950), "dungeon retry accepts separated buttons on green background");
+    g.FillRectangle(greenBackground, 350, 105, 100, 100);
+    Check(!AbyssRewardVisualPolicy.TryDetectDungeon(dungeonResult, out _, out _),
+     "dungeon rejects a missing chest without a confirmed restart notice");
+    g.FillRectangle(greenButton, 233, 142, 334, 38);
+    dungeonResult.SetPixel(400, 58, Color.White);
+    foreach (int x in new[] { 265, 283, 311, 355, 377, 413, 452, 494, 531 })
+     dungeonResult.SetPixel(x, 82, Color.White);
+    foreach (int x in new[] { 324, 347, 381, 396, 411, 427, 454, 467 })
+     dungeonResult.SetPixel(x, 110, Color.White);
+    var notice = AbyssRewardVisualPolicy.DungeonRestartNoticeBounds(dungeonResult);
+    Check(notice.Contains(400, 160) && !notice.Contains(400, 950),
+     "restart notice covers the exit action and leaves the retry action outside");
+    Check(AbyssRewardVisualPolicy.TryDetectDungeon(dungeonResult, out var coveredRetry, out _)
+     && coveredRetry.Contains(400, 950), "dungeon accepts the proved button row under the restart notice");
+    Check(!AbyssRewardVisualPolicy.TryDetect(dungeonResult, out _, out _),
+     "Abyss still requires chest evidence");
     g.FillRectangle(greenButton, 320, 921, 10, 57);
     Check(!AbyssRewardVisualPolicy.TryDetectDungeon(dungeonResult, out _, out _),
      "merged dungeon buttons fail contrast");

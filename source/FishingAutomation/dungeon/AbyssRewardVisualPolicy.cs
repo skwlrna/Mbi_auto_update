@@ -2,7 +2,7 @@ using System.Drawing;
 namespace DungeonVisionBot;
 
 // Reward layout shared by the dungeon and Abyss result flows.
-// Only the chest + three separate actions establish a reward screen; no OCR or combat veto.
+// Dungeon results can also be proved when the restart notice covers the chest.
 internal static class AbyssRewardVisualPolicy
 {
     internal static bool TryDetect(Bitmap frame, out Rectangle retry, out string diagnostic) =>
@@ -10,6 +10,41 @@ internal static class AbyssRewardVisualPolicy
 
     internal static bool TryDetectDungeon(Bitmap frame, out Rectangle retry, out string diagnostic) =>
         TryDetectLayout(frame, out retry, out diagnostic, searchNearbyGaps: false);
+
+    internal static Rectangle DungeonRestartNoticeBounds(Bitmap frame)
+    {
+        if (frame.Height <= 0 || frame.Width / (double)frame.Height is < 0.74 or > 0.92)
+            return Rectangle.Empty;
+
+        int X(int x) => (int)Math.Round(x * frame.Width / 800.0);
+        int Y(int y) => (int)Math.Round(y * frame.Height / 1000.0);
+        Color Pixel(int x, int y) => frame.GetPixel(X(x), Y(y));
+        bool Green(int x, int y)
+        {
+            var c = Pixel(x, y);
+            return c.G >= 115 && c.G - c.R >= 70 && c.G - c.B >= 30;
+        }
+        bool White(int x, int y)
+        {
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    var c = Pixel(x + dx, y + dy);
+                    if (c.R >= 220 && c.G >= 220 && c.B >= 220) return true;
+                }
+            return false;
+        }
+
+        // Match the long green action and both lines of the Korean restart message.
+        // Sample the lettering above the action so world/result backgrounds can differ.
+        if (!Green(245, 160) || !Green(555, 160) || !Green(400, 170) ||
+            !White(400, 58) ||
+            new[] { 265, 283, 311, 355, 377, 413, 452, 494, 531 }.Count(x => White(x, 82)) < 7 ||
+            new[] { 324, 347, 381, 396, 411, 427, 454, 467 }.Count(x => White(x, 110)) < 6)
+            return Rectangle.Empty;
+
+        return Rectangle.FromLTRB(X(207), Y(54), X(593), Y(206));
+    }
 
     private static bool TryDetectLayout(Bitmap frame, out Rectangle retry, out string diagnostic,
         bool searchNearbyGaps)
@@ -74,8 +109,9 @@ internal static class AbyssRewardVisualPolicy
         double gap2 = GapContrast(471, 448, 486);
         bool gapsSeparated = gap1 >= minimumGapContrast && gap2 >= minimumGapContrast;
         double center = Ratio(Scale(376, 906, 48, 48));
-        diagnostic = $"chest={chest:0.000}; buttons={left:0.000}/{middle:0.000}/{right:0.000}; gapGreenContrast={gap1:0.000}/{gap2:0.000}; center={center:0.000}";
-        if (chest < 0.15 || left < 0.45 || middle < 0.45 || right < 0.45 ||
+        bool restartNotice = !searchNearbyGaps && !DungeonRestartNoticeBounds(frame).IsEmpty;
+        diagnostic = $"chest={chest:0.000}; buttons={left:0.000}/{middle:0.000}/{right:0.000}; gapGreenContrast={gap1:0.000}/{gap2:0.000}; center={center:0.000}; restartNotice={restartNotice}";
+        if ((!restartNotice && chest < 0.15) || left < 0.45 || middle < 0.45 || right < 0.45 ||
             !gapsSeparated || center < 0.25) return false;
         retry = Scale(310, 905, 180, 85);
         return true;
