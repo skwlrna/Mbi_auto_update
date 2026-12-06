@@ -240,14 +240,16 @@ internal sealed class ProductionUiRuntime : IDisposable
         string failure,
         bool compact = false,
         bool dimText = true,
-        int settleMs = 140)
+        int settleMs = 140,
+        int extraObservations = 0)
     {
         DetectionResult? first = null;
         // OCR may omit a label for one capture during a transition. Observe
         // again without sending input; still require two consecutive stable
         // positives and the caller's final fresh pre-click verification.
         const int maxObservations = 6;
-        for (int pass = 0; pass < maxObservations; pass++)
+        int observationLimit = maxObservations + extraObservations;
+        for (int pass = 0; pass < observationLimit; pass++)
         {
             ct.ThrowIfCancellationRequested();
             using var frame = Capture(ct);
@@ -261,7 +263,7 @@ internal sealed class ProductionUiRuntime : IDisposable
                 return found.Value;
 
             first = found;
-            if (pass + 1 < maxObservations)
+            if (pass + 1 < observationLimit)
                 await Task.Delay(settleMs, ct);
         }
 
@@ -451,10 +453,11 @@ internal sealed class ProductionUiRuntime : IDisposable
         CancellationToken ct,
         string failure,
         bool compact = false,
-        bool dimText = true)
+        bool dimText = true,
+        int extraObservations = 0)
     {
         _ = await RequireStableExactAsync(
-            text, roi, ct, failure, compact, dimText);
+            text, roi, ct, failure, compact, dimText, extraObservations: extraObservations);
     }
 
     internal static double MeasureVisualChangeRatio(

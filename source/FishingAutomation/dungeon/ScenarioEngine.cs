@@ -729,7 +729,10 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
             return DetectionResult.NotFound;
 
         var retry = await _detector.DetectAsync("retry", frame, ct);
-        return retry.Found && retryArea.Contains(retry.Center) ? retry : DetectionResult.NotFound;
+        return retry.Found && retryArea.Contains(retry.Center) &&
+            !AbyssRewardVisualPolicy.DungeonRestartNoticeBounds(frame).Contains(retry.Center)
+            ? retry
+            : DetectionResult.NotFound;
     }
 
     private static readonly Rectangle DungeonSelectedClickArea = new(430, 640, 330, 230);

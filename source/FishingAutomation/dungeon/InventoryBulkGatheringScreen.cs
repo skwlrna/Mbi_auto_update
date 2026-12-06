@@ -189,14 +189,15 @@ internal sealed class InventoryBulkGatheringScreen : IGatheringScreen, IGatherin
         Log?.Invoke(
             $"[대량 채집] 생활 스킬 고정좌표 클릭 · ({ProfileLifeSkillPoint.X},{ProfileLifeSkillPoint.Y})");
         _ui.ClickFresh(ProfileLifeSkillPoint, ct);
-        await Task.Delay(650, ct);
+        await Task.Delay(230, ct);
 
         await _ui.VerifyStableAnchorAsync(
             "생활 스킬",
             new Rectangle(10, 20, 240, 100),
             ct,
             "고정좌표 클릭 후 생활 스킬 화면 제목을 확인하지 못했습니다.",
-            dimText: false);
+            dimText: false,
+            extraObservations: 3);
         Log?.Invoke("[대량 채집] 생활 스킬 화면 진입 확인 · 상단 제목 2프레임 안정");
 
         _stage.Move(ProductionStage.SelectCategory, source.Category);

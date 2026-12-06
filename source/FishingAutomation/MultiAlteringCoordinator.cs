@@ -1555,11 +1555,12 @@ internal sealed class MultiAlteringCoordinator
                 .Select(x => x.RemainingSeconds)
                 .DefaultIfEmpty(5)
                 .Min();
+            int nextCheckSeconds = (int)Math.Clamp(waitSeconds, 1, 10);
             int completedSlots = active.Count(x => x.IsCompleted);
             int runningSlots = active.Count(x => !x.IsCompleted);
             Log?.Invoke(
                 $"[다중가공] 병렬 대기 · 진행/대기 {runningSlots}건 · 완료 누적 {completedSlots}건 · " +
-                $"다음 확인 약 {Math.Clamp(waitSeconds, 1, 30)}초 · 배치 전체 완료 전 이동 없음");
+                $"다음 확인 약 {nextCheckSeconds}초 · 배치 전체 완료 전 이동 없음");
 
             // Cooperative child scheduler may yield AFTER real registrations,
             // but only at this read-only idle boundary. The lease and durable
@@ -1598,7 +1599,7 @@ internal sealed class MultiAlteringCoordinator
             }
 
             await delay(
-                TimeSpan.FromSeconds(Math.Clamp(waitSeconds, 1, 30)),
+                TimeSpan.FromSeconds(nextCheckSeconds),
                 ct);
         }
 
