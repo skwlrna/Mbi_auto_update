@@ -12,6 +12,7 @@ class DungeonRetryRegression(unittest.TestCase):
         self.assertIn("AbyssRewardVisualPolicy.TryDetect", detector)
         self.assertIn('DetectAsync("retry", frame, ct)', detector)
         self.assertIn("retryArea.Contains(retry.Center)", detector)
+        self.assertIn("!AbyssRewardVisualPolicy.DungeonRestartNoticeBounds(frame).Contains(retry.Center)", detector)
         self.assertNotIn("retry_ocr_strict", ENGINE)
 
     def test_normal_step_revalidates_before_click_and_checks_screen_after(self):
