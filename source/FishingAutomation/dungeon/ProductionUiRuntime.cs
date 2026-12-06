@@ -372,34 +372,28 @@ internal sealed class ProductionUiRuntime : IDisposable
         double minScale = 0.75,
         double maxScale = 1.35,
         double step = 0.05,
-        int settleMs = 160)
+        int settleMs = 160,
+        int maxObservations = 2)
     {
-        DetectionResult? first = null;
+        DetectionResult? previous = null;
         DetectionResult second = DetectionResult.NotFound;
 
-        for (int pass = 0; pass < 2; pass++)
+        for (int pass = 0; pass < maxObservations; pass++)
         {
             using var frame = Capture(ct);
             var found = FindBrightTemplate(
                 frame, roi, templatePath, threshold, minScale, maxScale, step);
-            if (!found.Found)
-                throw Failure(
-                    frame,
-                    failure + $" · 템플릿 점수={found.Score:F3}");
-
-            if (pass == 0)
+            if (found.Found && previous is not null && Stable(previous.Value.Bounds, found.Bounds))
             {
-                first = found;
-                await Task.Delay(settleMs, ct);
-                continue;
+                second = found;
+                break;
             }
 
-            if (first is null || !Stable(first.Value.Bounds, found.Bounds))
-                throw Failure(
-                    frame,
-                    failure + " · 두 프레임의 템플릿 위치가 안정적으로 일치하지 않았습니다.");
+            previous = found.Found ? found : null;
+            if (pass + 1 == maxObservations)
+                throw Failure(frame, failure + $" · 연속 두 프레임 기준 미확인 · 점수={found.Score:F3}");
 
-            second = found;
+            await Task.Delay(settleMs, ct);
         }
 
         using var fresh = Capture(ct);

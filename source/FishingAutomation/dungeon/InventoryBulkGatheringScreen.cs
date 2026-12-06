@@ -204,10 +204,11 @@ internal sealed class InventoryBulkGatheringScreen : IGatheringScreen, IGatherin
         Log?.Invoke(
             $"[대량 채집] 생활 스킬 분류 고정좌표 클릭 · {source.Category} · ({categoryPoint.X},{categoryPoint.Y})");
         _ui.ClickFresh(categoryPoint, ct);
-        await Task.Delay(500, ct);
 
-        if (LifeSkillListLayout.NeedsNestTopReset(source.Category, source.TargetName))
+        bool resetNestList = LifeSkillListLayout.NeedsNestTopReset(source.Category, source.TargetName);
+        if (resetNestList)
         {
+            await Task.Delay(500, ct);
             // The nest is the first row of 일상 채집. The UI may retain a
             // previous scroll offset (2026-10-21 incident showed 물 first).
             // Restore towards the beginning using only bounded list drags.
@@ -234,6 +235,8 @@ internal sealed class InventoryBulkGatheringScreen : IGatheringScreen, IGatherin
                 source.TargetName,
                 out Point fixedRowPoint))
         {
+            if (!resetNestList)
+                await Task.Delay(500, ct);
             // Confirmed one-page categories never drag. The selected fixed row is
             // followed directly by the shared fixed "가까운 위치 찾기" coordinate.
             Log?.Invoke(
@@ -267,7 +270,7 @@ internal sealed class InventoryBulkGatheringScreen : IGatheringScreen, IGatherin
                 Math.Clamp(row.Value.Center.X, 180, 740),
                 row.Value.Center.Y), ct);
         }
-        await Task.Delay(650, ct);
+        await Task.Delay(170, ct);
 
         // The selected material row already identifies the target. Do not OCR the
         // material name or the "가까운 위치 찾기" text again. The detail popup can
@@ -341,7 +344,8 @@ internal sealed class InventoryBulkGatheringScreen : IGatheringScreen, IGatherin
             minScale: 0.75,
             maxScale: 1.35,
             step: 0.05,
-            settleMs: 160);
+            settleMs: 160,
+            maxObservations: 5);
 
         Log?.Invoke(
             $"[대량 채집] 가까운 위치 찾기 · {phase} · ? 이미지 2프레임 + 클릭 직전 재확인 · " +
@@ -806,10 +810,13 @@ internal sealed class InventoryBulkGatheringScreen : IGatheringScreen, IGatherin
         var listRoi = LifeSkillListLayout.VerifiedListSearchRoi;
         int maxPages = LifeSkillListLayout.NeverScroll(source.Category) ? 1 : 9;
 
-        for (int page = 0; page < maxPages; page++)
+        var firstPageSettle = System.Diagnostics.Stopwatch.StartNew();
+        int page = 0;
+        while (page < maxPages)
         {
             ct.ThrowIfCancellationRequested();
 
+            bool beforeListSettles = page == 0 && firstPageSettle.ElapsedMilliseconds < 500;
             DetectionResult? first = null;
             using (var frame = Capture(ct))
             {
@@ -844,6 +851,14 @@ internal sealed class InventoryBulkGatheringScreen : IGatheringScreen, IGatherin
                 }
             }
 
+            // Keep the original first-page settle window before scrolling or failing.
+            if (beforeListSettles)
+            {
+                int remainingMs = (int)Math.Max(0, 500 - firstPageSettle.ElapsedMilliseconds);
+                await Task.Delay(Math.Min(140, remainingMs), ct);
+                continue;
+            }
+
             // At this point no two-frame verified target is present.
             // Never click a row based on OCR alone or on a guessed y=930.
             if (page + 1 >= maxPages)
@@ -866,6 +881,7 @@ internal sealed class InventoryBulkGatheringScreen : IGatheringScreen, IGatherin
                     ct);
             }
             await Task.Delay(420, ct);
+            page++;
         }
 
         return null;
