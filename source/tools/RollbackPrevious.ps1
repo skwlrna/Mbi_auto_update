@@ -31,7 +31,7 @@ function Copy-TreeItem([string]$src, [string]$dst) {
 }
 
 function Stop-InstallProcesses {
-    foreach ($name in @('FishingAutomation','MacroWatchdog')) {
+    foreach ($name in @('MabiAuto','FishingAutomation','MacroWatchdog')) {
         Get-Process -Name $name -ErrorAction SilentlyContinue | ForEach-Object {
             try {
                 $path = $_.Path
@@ -45,14 +45,21 @@ function Stop-InstallProcesses {
     Start-Sleep -Milliseconds 500
 }
 
+function Find-MabiAutoExecutable([string]$root) {
+    foreach ($name in @('MabiAuto.exe','FishingAutomation.exe')) {
+        $path = Join-Path $root "release\$name"
+        if (Test-Path -LiteralPath $path -PathType Leaf) { return $path }
+    }
+}
+
 function Start-MabiAuto {
     $startCmd = Join-Path $InstallRoot 'START.cmd'
     if (Test-Path -LiteralPath $startCmd) {
         Start-Process -FilePath $startCmd -WorkingDirectory $InstallRoot
         return
     }
-    $exe = Join-Path $InstallRoot 'release\FishingAutomation.exe'
-    if (Test-Path -LiteralPath $exe) {
+    $exe = Find-MabiAutoExecutable $InstallRoot
+    if ($exe) {
         Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe -Parent)
         return
     }
@@ -81,7 +88,7 @@ $preserve = @(
 )
 
 try {
-    if (-not (Test-Path -LiteralPath (Join-Path $previous 'release\FishingAutomation.exe'))) {
+    if (-not (Find-MabiAutoExecutable $previous)) {
         throw '보관된 이전 버전(.previous_version)이 없습니다.'
     }
 
@@ -107,8 +114,7 @@ try {
         if (Test-Path -LiteralPath $src) { Copy-TreeItem $src (Join-Path $InstallRoot $rel) }
     }
 
-    $restoredExe = Join-Path $InstallRoot 'release\FishingAutomation.exe'
-    if (-not (Test-Path -LiteralPath $restoredExe)) { throw '이전 버전 실행 파일 복구 검증에 실패했습니다.' }
+    if (-not (Find-MabiAutoExecutable $InstallRoot)) { throw '이전 버전 실행 파일 복구 검증에 실패했습니다.' }
 
     Remove-Item -LiteralPath $previous -Recurse -Force -ErrorAction Stop
     Move-Item -LiteralPath $current -Destination $previous -Force
@@ -121,7 +127,7 @@ try {
 catch {
     Log ('ROLLBACK FAILED: ' + $_.Exception.Message)
     try {
-        if (Test-Path -LiteralPath (Join-Path $current 'release\FishingAutomation.exe')) {
+        if (Find-MabiAutoExecutable $current) {
             Stop-InstallProcesses
             foreach ($name in @('release','FishingAutomation','tools')) {
                 $target = Join-Path $InstallRoot $name

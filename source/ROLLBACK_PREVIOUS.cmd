@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-if not exist "%~dp0.previous_version\release\FishingAutomation.exe" (
+if not exist "%~dp0.previous_version\release\MabiAuto.exe" if not exist "%~dp0.previous_version\release\FishingAutomation.exe" (
   echo [MABI AUTO] Previous version backup was not found.
   pause
   exit /b 2

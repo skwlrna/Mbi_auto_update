@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "version": "V3.3.65",
+  "purpose": "app_icon_and_executable_name",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "둘다 수정해서 배포해줘",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true
+}

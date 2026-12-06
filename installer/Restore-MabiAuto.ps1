@@ -12,10 +12,11 @@ if (-not $InstallRoot) { $InstallRoot = Split-Path -Parent $PSScriptRoot }
 $InstallRoot = [IO.Path]::GetFullPath($InstallRoot)
 $BackupPath = [IO.Path]::GetFullPath($BackupPath)
 if (-not (Test-Path -LiteralPath $BackupPath -PathType Leaf)) { throw "Backup ZIP not found: $BackupPath" }
-if (-not (Test-Path -LiteralPath (Join-Path $InstallRoot 'release\FishingAutomation.exe'))) {
+if (-not (Test-Path -LiteralPath (Join-Path $InstallRoot 'release\MabiAuto.exe')) -and
+    -not (Test-Path -LiteralPath (Join-Path $InstallRoot 'release\FishingAutomation.exe'))) {
     throw "Install Mabi Auto before restoring: $InstallRoot"
 }
-if (Get-Process FishingAutomation -ErrorAction SilentlyContinue) {
+if (Get-Process -Name MabiAuto,FishingAutomation -ErrorAction SilentlyContinue) {
     throw 'Close Mabi Auto before restoring. Do not replace active job state.'
 }
 Add-Type -AssemblyName System.IO.Compression
