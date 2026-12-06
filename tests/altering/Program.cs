@@ -4908,6 +4908,7 @@ Check(m2UnprovenReplay.Stopped && m2UnprovenReplay.Registrations == 0,
     "M2 same-count without CLI-confirmed registration still stops after 120s");
 
 DateTimeOffset m2ScheduleClock = new(2026, 10, 8, 0, 0, 0, TimeSpan.Zero);
+DateTimeOffset m2StopAt = m2ScheduleClock.AddSeconds(90);
 var m2BlockedWorks = new List<AlteringWork>
 {
     new("목재", "목재 가공 시설", "InProgress", false, 100),
@@ -4948,13 +4949,15 @@ try
         {
             token.ThrowIfCancellationRequested();
             m2WaitCycles++;
+            Check(delay > TimeSpan.Zero && delay <= TimeSpan.FromSeconds(10),
+                "M2 wait: idle queue is refreshed within ten seconds");
             m2ScheduleClock = m2ScheduleClock.Add(delay);
             // Metal is healthy: countdown decreases, but wood is stalled.
             m2BlockedWorks[1] = m2BlockedWorks[1] with
             {
-                RemainingSeconds = m2BlockedWorks[1].RemainingSeconds - 10
+                RemainingSeconds = m2BlockedWorks[1].RemainingSeconds - (long)delay.TotalSeconds
             };
-            if (m2WaitCycles == 4)
+            if (m2ScheduleClock >= m2StopAt)
             {
                 m2IndependentStop.Cancel();
                 token.ThrowIfCancellationRequested();
@@ -4974,7 +4977,7 @@ catch (InvalidOperationException ex)
         ex.Message.Contains("목재 가공 시설");
 }
 Check(!m2PerFacilityStopped && m2CancelledAfterIndependentWait &&
-      m2UnexpectedRegistrations == 0 && m2WaitCycles == 4 &&
+      m2UnexpectedRegistrations == 0 && m2WaitCycles >= 9 &&
       m2BlockedLane.QueueDirectiveFor("목재 가공 시설") ==
           AlteringFacilityEntryDirective.FreshMoveRequired,
     "M2 wait: stalled wood lane is held after 60s while healthy metal continues; F10 cancels and onsite proof stays revoked");
