@@ -4988,13 +4988,13 @@ Check(!m2PerFacilityStopped && m2CancelledAfterIndependentWait &&
 // before the idle delay can run.
 {
     const string facility = "목재 가공 시설";
-    var plan = new AlteringPlan(facility, "목재", 1, 1, false);
+    var completionPlan = new AlteringPlan(facility, "목재", 1, 1, false);
     var running = new AlteringWork("목재", facility, "InProgress", false, 1);
     var finished = new AlteringWork("목재", facility, "Completed", true, 0);
     int reads = 0, receipts = 0;
     var coordinator = new MultiAlteringCoordinator();
     await coordinator.RunAsync(
-        new[] { plan },
+        new[] { completionPlan },
         (_, _, _) =>
         {
             receipts++;
