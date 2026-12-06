@@ -50,10 +50,10 @@ class F9FirstHubAfterKRecovery(unittest.TestCase):
         updater = load("source/FishingAutomation/UpdateManager.cs")
         if 'CurrentVersion = "V3.3.31"' in updater:
             self.assertIn('<Version>3.3.31</Version>', project)
-        elif 'CurrentVersion = "V3.3.63"' in updater:
-            self.assertIn('<Version>3.3.63</Version>', project)
-            self.assertIn("gh release create V3.3.63",
-                          load(".github/workflows/release-v3363-auto-update.yml"))
+        elif 'CurrentVersion = "V3.3.64"' in updater:
+            self.assertIn('<Version>3.3.64</Version>', project)
+            self.assertIn("gh release create V3.3.64",
+                          load(".github/workflows/release-v3364-auto-update.yml"))
         elif 'CurrentVersion = "V3.3.60"' in updater:
             self.assertIn('<Version>3.3.60</Version>', project)
             self.assertIn("gh release create V3.3.60",
