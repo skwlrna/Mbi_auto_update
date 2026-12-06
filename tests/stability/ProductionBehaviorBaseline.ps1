@@ -117,7 +117,7 @@ Match-Required $alterPlan 'TimeSpan\.FromMilliseconds\(250\)' 'registration fast
 Match-Required $alterPlan 'TimeSpan\.FromSeconds\(1\)' 'registration verification falls back to the proven 1s poll'
 Match-Required $alter 'WaitForScreenStateAsync' 'processing navigation uses bounded screen-state polling'
 Match-Required $alter 'WaitForProcessingNavigationReadyAsync' 'K/menu navigation can advance as soon as the expected screen appears'
-Match-Required $multiAlter 'Math\.Clamp\(waitSeconds, 1, 30\)' 'multi-altering batch completion minimum poll is 1s'
+Match-Required $multiAlter 'Math\.Clamp\(waitSeconds, 1, 10\)' 'multi-altering batch completion polls within 1 to 10 seconds'
 Match-Required $multiAlterDependency 'Math\.Clamp\(waitSeconds, 1, 30\)' 'dependency batch completion minimum poll is 1s'
 
 # 1c) V3.1.50 receipt input waits for the visible blue button to become input-stable.
