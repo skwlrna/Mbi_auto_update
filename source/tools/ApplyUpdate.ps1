@@ -33,14 +33,15 @@ function Start-MabiAuto {
         return
     }
 
-    $exe = Join-Path $InstallRoot 'release\FishingAutomation.exe'
+    $exe = Join-Path $InstallRoot 'release\MabiAuto.exe'
+    if (-not (Test-Path -LiteralPath $exe)) { $exe = Join-Path $InstallRoot 'release\FishingAutomation.exe' }
     if (Test-Path -LiteralPath $exe) {
-        Log 'START.cmd missing; starting release\FishingAutomation.exe directly.'
+        Log 'START.cmd missing; starting the installed executable directly.'
         Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe -Parent)
         return
     }
 
-    throw '업데이트 후 실행 파일을 찾지 못했습니다. START.cmd와 release\FishingAutomation.exe가 모두 없습니다.'
+    throw '업데이트 후 실행 파일을 찾지 못했습니다. START.cmd 또는 release 폴더를 확인하세요.'
 }
 
 
@@ -116,9 +117,10 @@ try {
     $dirs = @($children | Where-Object { $_.PSIsContainer })
     if ($children.Count -eq 1 -and $dirs.Count -eq 1) { $sourceRoot = $dirs[0].FullName } else { $sourceRoot = $extract }
 
-    $incomingExe = Join-Path $sourceRoot 'release\FishingAutomation.exe'
+    $incomingExe = Join-Path $sourceRoot 'release\MabiAuto.exe'
+    if (-not (Test-Path -LiteralPath $incomingExe)) { $incomingExe = Join-Path $sourceRoot 'release\FishingAutomation.exe' }
     if (-not (Test-Path -LiteralPath $incomingExe)) {
-        throw '업데이트 패키지에 release\FishingAutomation.exe가 없습니다. Windows_Lite 패키지를 사용하세요.'
+        throw '업데이트 패키지에 실행 파일이 없습니다. Windows_Lite 패키지를 사용하세요.'
     }
 
     $incomingUpdater = Join-Path $sourceRoot 'tools\ApplyUpdate.ps1'
@@ -192,7 +194,7 @@ try {
         Log 'Previous version retained in .previous_version for manual rollback.'
     } else {
         Log 'New version startup health check FAILED. Rolling back.'
-        foreach ($p in @('FishingAutomation','MacroWatchdog')) {
+        foreach ($p in @('MabiAuto','FishingAutomation','MacroWatchdog')) {
             Get-Process -Name $p -ErrorAction SilentlyContinue | ForEach-Object {
                 try {
                     if ($_.Path -and $_.Path.StartsWith($InstallRoot.TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { Stop-Process -Id $_.Id -Force }
@@ -219,7 +221,7 @@ catch {
     try { Stop-InstallWatchdogs } catch { }
     try {
         if ($backupComplete -and $replacementStarted -and (Test-Path -LiteralPath $rollback)) {
-            Get-Process -Name FishingAutomation -ErrorAction SilentlyContinue | ForEach-Object {
+            Get-Process -Name MabiAuto,FishingAutomation -ErrorAction SilentlyContinue | ForEach-Object {
                 if ($_.Path -and $_.Path.StartsWith($InstallRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
                     Stop-Process -Id $_.Id -Force
                     $_.WaitForExit(5000) | Out-Null

@@ -16,7 +16,7 @@ internal sealed record ReleaseUpdateInfo(
 
 internal static class UpdateManager
 {
-    public const string CurrentVersion = "V3.3.64";
+    public const string CurrentVersion = "V3.3.65";
     public const string RepositoryOwner = "skwlrna";
     public const string RepositoryName = "Mbi_auto_update";
 
@@ -261,7 +261,8 @@ internal static class UpdateManager
             string staging = previous + ".staging";
             if (Directory.Exists(staging)) Directory.Delete(staging, true);
             CopyDirectory(rollback, staging);
-            if (!File.Exists(Path.Combine(staging, "release", "FishingAutomation.exe")))
+            if (!File.Exists(Path.Combine(staging, "release", "MabiAuto.exe")) &&
+                !File.Exists(Path.Combine(staging, "release", "FishingAutomation.exe")))
             {
                 Directory.Delete(staging, true);
                 return false;

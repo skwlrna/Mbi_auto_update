@@ -5,10 +5,11 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 if (-not $InstallRoot) { $InstallRoot = Split-Path -Parent $PSScriptRoot }
 $InstallRoot = [IO.Path]::GetFullPath($InstallRoot)
-if (-not (Test-Path -LiteralPath (Join-Path $InstallRoot 'release\FishingAutomation.exe'))) {
+if (-not (Test-Path -LiteralPath (Join-Path $InstallRoot 'release\MabiAuto.exe')) -and
+    -not (Test-Path -LiteralPath (Join-Path $InstallRoot 'release\FishingAutomation.exe'))) {
     throw "Mabi Auto installation not found: $InstallRoot"
 }
-if (Get-Process FishingAutomation -ErrorAction SilentlyContinue) {
+if (Get-Process -Name MabiAuto,FishingAutomation -ErrorAction SilentlyContinue) {
     throw 'Close Mabi Auto and stop active jobs before backing up.'
 }
 if (-not $OutputPath) {
