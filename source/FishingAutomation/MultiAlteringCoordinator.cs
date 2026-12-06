@@ -1535,13 +1535,30 @@ internal sealed class MultiAlteringCoordinator
             if (acted)
                 continue;
 
+            var beforeIdleRead = works;
             works = await readWorks(ct);
+            string? newlyCompletedFacility = null;
             foreach (string facility in orderedFacilities)
             {
                 var facilityWorks = works
                     .Where(x => x.FacilityName == facility)
                     .ToArray();
                 _laneState?.Observe(facility, facilityWorks, allowShrink: false);
+
+                if (newlyCompletedFacility is not null || PendingCount(facility) == 0 ||
+                    facilityWorks.Length == 0 || !facilityWorks.All(x => x.IsCompleted))
+                    continue;
+
+                var previous = beforeIdleRead.Where(x => x.FacilityName == facility).ToArray();
+                if (previous.Length == facilityWorks.Length && previous.Any(x => !x.IsCompleted))
+                    newlyCompletedFacility = facility;
+            }
+
+            if (newlyCompletedFacility is not null)
+            {
+                // Re-enter the existing receipt path with a fresh snapshot and its usual guards.
+                Log?.Invoke($"[다중가공] {newlyCompletedFacility} 배치 전체 완료 새로 확인 · 대기 없이 재확인");
+                continue;
             }
 
             var active = works

@@ -4983,6 +4983,32 @@ Check(!m2PerFacilityStopped && m2CancelledAfterIndependentWait &&
     "M2 wait: stalled wood lane is held after 60s while healthy metal continues; F10 cancels and onsite proof stays revoked");
 
 
+// The first pass sees an unfinished batch. Its final read sees the same
+// slot count completed, so the next pass reaches the existing receipt callback
+// before the idle delay can run.
+{
+    const string facility = "목재 가공 시설";
+    var completionPlan = new AlteringPlan(facility, "목재", 1, 1, false);
+    var running = new AlteringWork("목재", facility, "InProgress", false, 1);
+    var finished = new AlteringWork("목재", facility, "Completed", true, 0);
+    int reads = 0, receipts = 0;
+    var coordinator = new MultiAlteringCoordinator();
+    await coordinator.RunAsync(
+        new[] { completionPlan },
+        (_, _, _) =>
+        {
+            receipts++;
+            return Task.FromResult(true);
+        },
+        _ => Task.FromResult<IReadOnlyList<AlteringWork>>(
+            receipts > 0 ? Array.Empty<AlteringWork>() : new[] { ++reads == 1 ? running : finished }),
+        (_, _) => throw new Exception("Newly completed batch entered the idle delay"),
+        CancellationToken.None);
+    Check(receipts == 1 && reads >= 3,
+        "Final idle read advances newly completed batch through the existing receipt callback");
+}
+
+
 var partialRaceWorks = new AlteringWork[]
 {
     new("목재", "목재 가공 시설", "Completed", true, 0),
