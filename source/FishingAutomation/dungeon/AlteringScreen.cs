@@ -388,7 +388,7 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueu
         // and the verified facility screen, NOT the blue button colour.
         // Legacy single-altering still uses the original blue-button guard.
         if (directive != AlteringFacilityEntryDirective.Automatic)
-            return await HasManagedCollectReadyAsync(frame, plan, ct);
+            return (await GetManagedCollectReadyCountAsync(frame, plan, ct)) is > 0;
 
         if (await FindFacilityHeaderAsync(frame, plan.ScreenTitle, ct) is null)
             return false;
@@ -434,7 +434,7 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueu
     // irreversible receive Space on blue pixels at fixed coordinates.
     // This independently refreshes facility UI, popup, activity and ALL
     // jobs in the exact facility. Fail closed on unknown CLI or partial work.
-    private async Task<bool> HasManagedCollectReadyAsync(
+    private async Task<int?> GetManagedCollectReadyCountAsync(
         Bitmap frame, AlteringPlan plan, CancellationToken ct)
     {
         bool facility = await FindFacilityHeaderAsync(
@@ -475,7 +475,7 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueu
             $"CLI전체완료={completeCount?.ToString() ?? "불명"}/" +
             $"{worksCount?.ToString() ?? "불명"} · " +
             $"파란버튼픽셀=검사안함 · Space허가={approved}");
-        return approved;
+        return approved ? worksCount : null;
     }
 
     private static bool HasCollectButtonVisual(Bitmap frame)
@@ -4505,10 +4505,9 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueu
             // The coordinator already verified physical onsite arrival.
             // Require a fresh whole-facility CLI completion and matching
             // facility UI; button colour is NOT an input authorization.
-            receiptWorkCountBefore = await TryFacilityWorkCountAsync(plan, ct);
             using var readyFrame = Capture(ct);
-            if (receiptWorkCountBefore is not > 0 ||
-                !await HasCollectPromptAsync(readyFrame, plan, directive, ct))
+            receiptWorkCountBefore = await GetManagedCollectReadyCountAsync(readyFrame, plan, ct);
+            if (receiptWorkCountBefore is not > 0)
                 Fail(readyFrame,
                     "관리 수령 직전 시설창/팝업/CLI 전체완료/비이동 검사 실패 · " +
                     "파란 버튼 색상 무관 · Space 없이 정지");
