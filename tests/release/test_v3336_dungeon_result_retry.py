@@ -26,10 +26,20 @@ class DungeonRetryRegression(unittest.TestCase):
             "IntersectsWith(found.Bounds)",
             "retryGuardSelected.Found || retryGuardChallenge.Found || retryGuardEnter.Found",
             "_input.ClickClientPoint",
-            "TryDetectDungeon(afterRetryFrame",
+            "ObserveNormalRetryTransitionAsync",
             "throw new TimeoutException",
         ]
         positions = [step.index(item) for item in ordered]
         self.assertEqual(positions, sorted(positions))
         self.assertEqual(step.count("_input.ClickClientPoint"), 1)
         self.assertIn('FindDungeonStepIndex("retry")', ENGINE)
+
+    def test_fast_exit_requires_positive_entry_evidence(self):
+        observer = ENGINE.split("private async Task<(string? ResultProof, bool RestartNotice)> ObserveNormalRetryTransitionAsync", 1)[1]
+        observer = observer.split("private static readonly Rectangle DungeonSelectedClickArea", 1)[0]
+        self.assertIn("Math.Max(900, _settings.ClickSettleMs)", observer)
+        self.assertIn("timer.ElapsedMilliseconds >= settleMs", observer)
+        self.assertIn("!restartNotice && !resultVisible", observer)
+        for target in ("enter_bottom", "selected_ocr_strict", "challenge_confirm_strict"):
+            self.assertIn(f'DetectAsync("{target}", frame, ct)', observer)
+        self.assertNotIn("_input.", observer)

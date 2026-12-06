@@ -735,6 +735,31 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
             : DetectionResult.NotFound;
     }
 
+    private async Task<(string? ResultProof, bool RestartNotice)> ObserveNormalRetryTransitionAsync(
+        CancellationToken ct)
+    {
+        int settleMs = Math.Max(900, _settings.ClickSettleMs);
+        var timer = Stopwatch.StartNew();
+        while (true)
+        {
+            int remainingMs = (int)Math.Max(0, settleMs - timer.ElapsedMilliseconds);
+            await Task.Delay(Math.Min(180, remainingMs), ct);
+            ct.ThrowIfCancellationRequested();
+
+            using var frame = await CaptureGameWindowAsync(ct);
+            bool restartNotice = !AbyssRewardVisualPolicy.DungeonRestartNoticeBounds(frame).IsEmpty;
+            bool resultVisible = AbyssRewardVisualPolicy.TryDetectDungeon(frame, out _, out var resultProof);
+            if (timer.ElapsedMilliseconds >= settleMs)
+                return (restartNotice || resultVisible ? resultProof : null, restartNotice);
+
+            if (!restartNotice && !resultVisible &&
+                (await _detector.DetectAsync("enter_bottom", frame, ct)).Found &&
+                ((await _detector.DetectAsync("selected_ocr_strict", frame, ct)).Found ||
+                 (await _detector.DetectAsync("challenge_confirm_strict", frame, ct)).Found))
+                return (null, false);
+        }
+    }
+
     private static readonly Rectangle DungeonSelectedClickArea = new(430, 640, 330, 230);
     private static readonly Rectangle DungeonEntryKeyArea = new(360, 900, 440, 100);
 
@@ -920,10 +945,8 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
                 NativeMethods.SetForegroundWindow(_hwnd);
                 Log?.Invoke($"[던전 결과] 정상 다시 하기 클릭 {normalResultRetryClicks}/2 @ {retryConfirm.Center}");
                 _input.ClickClientPoint(_hwnd, retryConfirm.Center);
-                await Task.Delay(Math.Max(900, _settings.ClickSettleMs), ct);
-
-                using var afterRetryFrame = await CaptureGameWindowAsync(ct);
-                if (!AbyssRewardVisualPolicy.TryDetectDungeon(afterRetryFrame, out _, out _))
+                var retryTransition = await ObserveNormalRetryTransitionAsync(ct);
+                if (retryTransition.ResultProof is null)
                 {
                     timer.Restart();
                     lastSelectedClick = 0;
@@ -1157,13 +1180,12 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
 
                         Log?.Invoke($"[던전 결과] 다시 하기 클릭 @ {settledRetry.Center}");
                         _input.ClickClientPoint(_hwnd, settledRetry.Center);
-                        await Task.Delay(Math.Max(900, _settings.ClickSettleMs), ct);
-                        using var afterRetryFrame = await CaptureGameWindowAsync(ct);
-                        if (AbyssRewardVisualPolicy.TryDetectDungeon(afterRetryFrame, out _, out var remainingProof))
+                        var retryTransition = await ObserveNormalRetryTransitionAsync(ct);
+                        if (retryTransition.ResultProof is not null)
                         {
-                            if (!AbyssRewardVisualPolicy.DungeonRestartNoticeBounds(afterRetryFrame).IsEmpty)
+                            if (retryTransition.RestartNotice)
                                 throw new InvalidOperationException("게임 재시작 안내 표시 중 · 다시 하기 클릭 후 화면 전환 없음");
-                            throw new TimeoutException($"다시 하기 클릭 후 결과 화면 유지: {remainingProof}");
+                            throw new TimeoutException($"다시 하기 클릭 후 결과 화면 유지: {retryTransition.ResultProof}");
                         }
 
                         Log?.Invoke("[던전 결과] 다시 하기 화면 이탈 확인");
