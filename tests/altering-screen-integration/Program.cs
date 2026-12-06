@@ -710,7 +710,7 @@ try
             true, true, 2, false, false),
         "V3.1.68 real compiled manager visual-only travel authorization stays click-bound and idle");
     var prompt = ScreenCalls("HasCollectPromptAsync", 4);
-    Check(Has(prompt, "HasManagedCollectReadyAsync") &&
+    Check(Has(prompt, "GetManagedCollectReadyCountAsync") &&
           Has(prompt, "ShouldBlockReceiptForMoveButton") &&
           Has(prompt, "HasCollectButtonVisual"),
         "V3.1.74 production prompt dispatches F9 to CLI+onsite while single-altering keeps its blue button detector");
@@ -720,13 +720,13 @@ try
     // V3.1.74 real compiled F9 receive gate must not read any blue pixels.
     // Only a fresh matching facility UI, no modal or movement, and ALL jobs
     // complete in the exact facility may authorize the receipt Space.
-    var managedPrompt = ScreenCalls("HasManagedCollectReadyAsync", 3);
+    var managedPrompt = ScreenCalls("GetManagedCollectReadyCountAsync", 3);
     Check(Has(managedPrompt, "FindFacilityHeaderAsync") &&
           Has(managedPrompt, "HasBottomConfirmationModal") &&
           Has(managedPrompt, "HasManagedFacilityTravelConfirmationVisual") &&
           Has(managedPrompt, "IsFacilityTravelDialogAsync") &&
           Has(managedPrompt, "TryAutoTravelingAsync") &&
-          Has(managedPrompt, "GetAlteringWorksAsync") &&
+          Count(managedPrompt, "GetAlteringWorksAsync") == 1 &&
           Has(managedPrompt, "CanCollectManagedFacility") &&
           !Has(managedPrompt, "HasCollectButtonVisual"),
         "V3.1.74 compiled F9 gate requires fresh facility + modal-free idle CLI + all completed, never blue pixels");
@@ -743,7 +743,8 @@ try
           Has(collect, "AfterVerifiedFacilityEntry") &&
           Has(collect, "Invoke") && Has(collect, "TapVerifiedFreshAsync"),
         "Managed receipt retains coordinator travel, durable boundary and verified final input frames");
-    Check(Has(collect, "HasCollectPromptAsync") &&
+    Check(Count(collect, "GetManagedCollectReadyCountAsync") == 1 &&
+          Has(collect, "HasCollectPromptAsync") &&
           !Has(collect, "HasCollectButtonVisual"),
         "F02 compiled receipt rechecks full lane after durable marker, without any direct blue-pixel veto");
 

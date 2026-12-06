@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "version": "V3.3.64",
+  "purpose": "altering_receipt_latency",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "일단 배포해",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true
+}

@@ -933,7 +933,7 @@ jobs:
               $collectFlow -notmatch 'receiptRetryUsed = true' -or
               $collectFlow -notmatch 'HasCollectPromptAsync\(finalFrame, plan, directive, ct\)' -or
               $screen -notmatch 'CollectVisualButton = new\(15, 245, 100, 60\)' -or
-              $screen -notmatch 'HasManagedCollectReadyAsync' -or
+              $screen -notmatch 'GetManagedCollectReadyCountAsync' -or
               $receiptPolicy -notmatch 'afterCount == beforeCount') {
               throw 'V3.1.74 managed CLI/facility receive gate / exact-count one retry missing'
           }
