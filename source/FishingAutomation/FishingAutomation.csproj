@@ -23,6 +23,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="MabiAuto.ico" LogicalName="MabiAuto.AppIcon.ico" />
     <EmbeddedResource Include="BrowserControl\index.html" LogicalName="BrowserControl.index.html" />
     <EmbeddedResource Include="BrowserControl\app.js" LogicalName="BrowserControl.app.js" />
     <EmbeddedResource Include="ui\reference.png" LogicalName="FishingAutomation.ReferenceArtwork.png" Condition="Exists('ui\reference.png')" />
