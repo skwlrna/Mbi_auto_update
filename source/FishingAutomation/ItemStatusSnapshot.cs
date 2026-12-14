@@ -1,0 +1,62 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace FishingAutomation;
+
+internal sealed record ItemStatusRow(string Name, long? Bag, long? CharacterStorage, long? AccountStorage)
+{
+    public long ObservedTotal => checked((Bag ?? 0) + (CharacterStorage ?? 0) + (AccountStorage ?? 0));
+}
+
+internal sealed record ItemStatusSnapshot(string Character, DateTimeOffset CheckedAt, ItemStatusRow[] Items)
+{
+    internal static ItemStatusRow[] Parse(JsonElement data)
+    {
+        if (data.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("아이템 목록 형식 오류");
+
+        var items = new Dictionary<string, Dictionary<string, long>>(StringComparer.Ordinal);
+        foreach (var item in data.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object ||
+                !item.TryGetProperty("DisplayName", out var name) || name.ValueKind != JsonValueKind.String ||
+                !item.TryGetProperty("Location", out var location) || location.ValueKind != JsonValueKind.String ||
+                !item.TryGetProperty("Count", out var count) || count.ValueKind != JsonValueKind.Number ||
+                !count.TryGetInt64(out long quantity) || quantity < 0)
+                throw new InvalidDataException("아이템 항목 형식 오류");
+
+            string displayName = Regex.Replace(name.GetString()!, @"</?color(?:=[^<>]*)?>", "",
+                RegexOptions.CultureInvariant).Trim();
+            string storage = location.GetString()!;
+            if (displayName.Length == 0 || storage is not ("inventory" or "character_storage" or "account_storage"))
+                throw new InvalidDataException("아이템 이름 또는 위치를 확인할 수 없습니다.");
+
+            if (!items.TryGetValue(displayName, out var quantities))
+                items.Add(displayName, quantities = new(StringComparer.Ordinal));
+            quantities[storage] = checked(quantities.GetValueOrDefault(storage) + quantity);
+        }
+
+        var rows = items.OrderBy(x => x.Key, StringComparer.CurrentCulture)
+            .Select(x => new ItemStatusRow(x.Key, At(x.Value, "inventory"),
+                At(x.Value, "character_storage"), At(x.Value, "account_storage"))).ToArray();
+        foreach (var row in rows) _ = row.ObservedTotal;
+        return rows;
+
+        // A missing row does not establish that a storage location was fully queried.
+        static long? At(Dictionary<string, long> quantities, string location) =>
+            quantities.TryGetValue(location, out long count) ? count : null;
+    }
+
+    internal static string IdentityKey(CliIdentityContext identity)
+    {
+        if (!identity.HasDurableMultiIdentity)
+            throw new InvalidDataException("저장할 캐릭터를 확인할 수 없습니다.");
+
+        string[] parts = identity.CharacterId is { } id
+            ? new[] { "id", id }
+            : new[] { "name", identity.CharacterName!, identity.RealmName ?? "", identity.AccountCode ?? "" };
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(parts))));
+    }
+}
