@@ -272,6 +272,11 @@ public sealed partial class MainForm
             // existing destination selector when a dungeon/abyss mode is active.
             owner._updateButton = AddButton("업데이트 확인", new(270, 485, 310, 56), () => _ = owner.CheckForUpdatesAsync(true), "", "quiet");
             _settingsControls.Add(owner._updateButton);
+            _settingsControls.Add(AddButton("아이템 현황", new(930, 485, 240, 56), () =>
+            {
+                using var status = new ItemStatusForm(owner._cli, () => !owner.AnyRunning && owner._activeMode is null);
+                status.ShowDialog(owner);
+            }, "", "quiet"));
             for (int i = 0; i < 3; i++)
             {
                 int index = i;
