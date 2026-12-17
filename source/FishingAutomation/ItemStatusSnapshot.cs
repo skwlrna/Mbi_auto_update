@@ -28,7 +28,10 @@ internal sealed record ItemStatusSnapshot(string Character, DateTimeOffset Check
                 throw new InvalidDataException("아이템 항목 형식 오류");
 
             string displayName = Regex.Replace(name.GetString()!, @"</?color(?:=[^<>]*)?>", "",
-                RegexOptions.CultureInvariant).Trim();
+                RegexOptions.CultureInvariant | RegexOptions.IgnoreCase).Trim();
+            if (displayName.EndsWith("영혼석", StringComparison.Ordinal) ||
+                displayName.EndsWith("마력석", StringComparison.Ordinal))
+                displayName = Regex.Replace(displayName, @"의\s*(영혼석|마력석)$", "의 $1");
             string storage = location.GetString()!;
             if (displayName.Length == 0 || storage is not ("inventory" or "character_storage" or "account_storage"))
                 throw new InvalidDataException("아이템 이름 또는 위치를 확인할 수 없습니다.");

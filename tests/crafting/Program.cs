@@ -15,7 +15,7 @@ try
     {
     foreach (var material in new[] { "보리", "마늘", "순무", "선라이트 허브", "겹겹 버섯" })
         Check(LivingSkillGatheringCatalog.TryResolveBulk(material, out var seasonThreeSource) &&
-            seasonThreeSource.TargetName == material, "S3 gathering " + material);
+            seasonThreeSource.TargetName == material && seasonThreeSource.Category == (material switch { "보리" => "추수", "마늘" or "순무" => "호미질", _ => "약초 채집" }), "S3 gathering " + material);
     foreach (var food in new[] { "슈니첼", "곤들매기 웰링턴+", "스카치 브로스" })
         Check(CraftingQueries.ResolveUiCategory(new CraftableItem(food, true, 1, null,
             Array.Empty<CraftingIngredient>(), CraftingCategory.Item)) == CraftingCategory.Food,
@@ -32,6 +32,22 @@ try
         Check(SeasonThreePlan.Needs(true, seasonJob, seasonArmor, 0).Values.Sum() == 260 + 195 + 326 + 414 + 236, "혹한 전체");
     }
     Check(SeasonThreePlan.Needs(true, 0, 0, 3)["탐닉의 마력석"] == 8, "반지 한 개");
+    {
+        foreach (var (yieldCount, goal, works) in new[] { (34,100,3), (50,100,2), (50,101,3), (34,1,1) })
+        {
+            var seasonPlan = new AlteringPlan(AlteringPlan.Facilities[0], "보리밥", goal, yieldCount, false);
+            Check(seasonPlan.RequiredWorks == works && seasonPlan.ExpectedQuantity == works * yieldCount, "S3 bulk rounding");
+        }
+        using var seasonStock = JsonDocument.Parse("""
+            [{"DisplayName":"<COLOR=#ffffff>동토의영혼석</COLOR>","Location":"inventory","Count":3},
+             {"DisplayName":"동토의 영혼석","Location":"account_storage","Count":7}]
+            """);
+        var stoneRow = ItemStatusSnapshot.Parse(seasonStock.RootElement).Single();
+        Check(stoneRow.Name == "동토의 영혼석" && stoneRow.ObservedTotal == 10 && stoneRow.CharacterStorage == null, "S3 observed storage");
+        Check(!AlteringFacilityTravelConfirmPolicy.ShouldConfirmAfterMoveClick(false,0,false) &&
+              !AlteringFacilityTravelConfirmPolicy.ShouldConfirmAfterMoveClick(true,0,true) &&
+              !AlteringFacilityTravelConfirmPolicy.ShouldConfirmAfterMoveClick(true,2,false), "travel popup guards");
+    }
     CraftingRestartSafetyTests.Run(Check);
     CraftingFoodRecipeCatalogTests.Run(Check);
 

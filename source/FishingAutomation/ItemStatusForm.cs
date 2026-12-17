@@ -155,6 +155,7 @@ internal sealed class ItemStatusForm : Form
         }
 
         _refresh.Enabled = false;
+        _characters.Enabled = false;
         _status.Text = "아이템 조회 중…";
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         timeout.CancelAfter(TimeSpan.FromSeconds(15));
@@ -168,11 +169,14 @@ internal sealed class ItemStatusForm : Form
             if (!result.Success || result.Data is not JsonElement data)
                 throw new InvalidDataException("아이템 조회에 실패했습니다.");
             var items = ItemStatusSnapshot.Parse(data);
+            if (items.Length == 0)
+                throw new InvalidDataException("빈 응답이라 이전 재고를 유지합니다. 다시 조회하세요.");
             if (!_canQuery()) throw new InvalidDataException("자동 실행이 시작됐습니다.");
             var after = CliAutomationGuards.ParseIdentity(await _cli.GetMyInfoAsync(token));
             if (key != ItemStatusSnapshot.IdentityKey(after) || before.ConflictsWith(after))
                 throw new InvalidDataException("조회 중 캐릭터가 바뀌었습니다.");
             token.ThrowIfCancellationRequested();
+            if (!_canQuery()) throw new InvalidDataException("자동 실행이 시작됐습니다.");
 
             string label = before.CharacterName ?? before.CharacterId!;
             if (before.RealmName is { } realm) label = $"{label} ({realm})";
@@ -205,7 +209,7 @@ internal sealed class ItemStatusForm : Form
         }
         finally
         {
-            if (!IsDisposed) _refresh.Enabled = true;
+            if (!IsDisposed) _characters.Enabled = _refresh.Enabled = true;
         }
     }
 

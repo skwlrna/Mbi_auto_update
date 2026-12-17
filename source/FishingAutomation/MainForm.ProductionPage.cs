@@ -412,7 +412,13 @@ public sealed partial class MainForm
                         .Select(x => new { Choice = x, Runs = (target + x.Recipe.ProducedPerWork - 1) / x.Recipe.ProducedPerWork })
                         .OrderBy(x => x.Runs).ThenBy(x => x.Runs * x.Choice.Recipe.ProducedPerWork).FirstOrDefault();
                     if (best == null) MessageBox.Show(this, "현재 목록에 선택 가능한 제법이 없습니다.");
-                    else Items.SelectedItem = best.Choice;
+                    else
+                    {
+                        Items.SelectedItem = best.Choice;
+                        long amount = best.Runs * best.Choice.Recipe.ProducedPerWork;
+                        MessageBox.Show(this, $"{best.Choice}\n목표 {target:N0}개 · {best.Runs:N0}회 · 기본 생산량 {amount:N0}개" +
+                            $"\n초과 {amount-target:N0}개 · 전체 재료 충족 여부는 시작 전에 확인하세요.", "제법 선택");
+                    }
                 });
             }
             _search.TextChanged += (_, _) => Filter(); Items.SelectedIndexChanged += (_, _) => SelectionChanged(); Quantity.ValueChanged += (_, _) => SelectionChanged();
