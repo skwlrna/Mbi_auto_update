@@ -1122,7 +1122,12 @@ public sealed partial class MainForm
                 var previewPlan = new AlteringPlan(
                     facility, r.Recipe.DisplayName, (int)Quantity.Value, r.Recipe.ProducedPerWork, false, r.Ordinal);
                 _materials.Text = AlteringMaterialEstimate.Describe(previewPlan, r.Recipe) +
-                    $" · 1회 {r.Recipe.ProducedPerWork}개";
+                    $" · 1회 {r.Recipe.ProducedPerWork}개" +
+                    (r.Recipe.ProducedPerWork is 34 or 50
+                        ? $" × {previewPlan.RequiredWorks:N0}회 = {previewPlan.ExpectedQuantity:N0}개" +
+                          (previewPlan.ExpectedQuantity > previewPlan.TargetQuantity
+                              ? $" (목표보다 {previewPlan.ExpectedQuantity - previewPlan.TargetQuantity:N0}개 초과)" : "")
+                        : "");
             }
             else { _condition.Text = "품목을 선택하세요"; _materials.Text = "—"; Owned.Text = "—"; }
             UpdateExecution();

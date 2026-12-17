@@ -85,6 +85,13 @@ internal static class CraftingQueries
         "풍미 가득 스테이크",
     };
 
+    // Station classification only. Do not infer an ingredient list from a name.
+    private static bool IsFoodForMenu(string name) =>
+        IsVerifiedFoodRecipe(name) || name.Trim() is
+            "슈니첼" or "스카치 브로스" or "순무 그라탱" or "보리 샐러드" or
+            "녹차 초코 빙수" or "헤이즐넛 쫀득 요거트" or "허브 크러스트 생선구이" or
+            "곤들매기 웰링턴" or "허브 크러스트 생선구이+" or "곤들매기 웰링턴+";
+
     internal static bool IsVerifiedFoodRecipe(string? displayName)
         => displayName is not null && VerifiedFoodNames.Contains(displayName.Trim());
 
@@ -157,12 +164,12 @@ internal static class CraftingQueries
         return snapshot.Where(x =>
             ResolveUiCategory(x) == category &&
             (x.Category != CraftingCategory.Unknown ||
-             IsVerifiedFoodRecipe(x.DisplayName) ||
+             IsFoodForMenu(x.DisplayName) ||
              sparseMetadata));
     }
 
     internal static CraftingCategory ResolveUiCategory(CraftableItem item)
-        => IsVerifiedFoodRecipe(item.DisplayName)
+        => IsFoodForMenu(item.DisplayName)
             ? CraftingCategory.Food
             : item.Category != CraftingCategory.Unknown
                 ? item.Category

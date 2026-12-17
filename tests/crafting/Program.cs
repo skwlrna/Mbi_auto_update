@@ -12,6 +12,19 @@ try
         Console.WriteLine("PASS " + label);
     }
 
+    {
+    foreach (var material in new[] { "보리", "마늘", "순무", "선라이트 허브", "겹겹 버섯" })
+        Check(LivingSkillGatheringCatalog.TryResolveBulk(material, out var seasonThreeSource) &&
+            seasonThreeSource.TargetName == material, "S3 gathering " + material);
+    foreach (var food in new[] { "슈니첼", "곤들매기 웰링턴+", "스카치 브로스" })
+        Check(CraftingQueries.ResolveUiCategory(new CraftableItem(food, true, 1, null,
+            Array.Empty<CraftingIngredient>(), CraftingCategory.Item)) == CraftingCategory.Food,
+            "S3 cooking " + food);
+    foreach (var product in new[] { "보리밥", "요거트", "물에 불린 보리" })
+        Check(AlteringFacilityResolver.Resolve(new AlteringRecipe(product, true, 3, null,
+            Array.Empty<AlteringIngredient>())) == "식재료 가공 시설", "S3 processing " + product);
+
+    }
     CraftingRestartSafetyTests.Run(Check);
     CraftingFoodRecipeCatalogTests.Run(Check);
 
