@@ -18,7 +18,7 @@ public sealed partial class MainForm
             var orders = queued.Count > 0
                 ? queued
                 : new[] { SelectedAlteringPlan() };
-            await StartMultiAlteringAsync(orders, preferExactBulk: _alteringPage.PreferExactBulk);
+            await StartMultiAlteringAsync(orders);
             return;
         }
 

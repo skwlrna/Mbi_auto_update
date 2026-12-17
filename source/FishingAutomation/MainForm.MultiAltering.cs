@@ -24,12 +24,13 @@ public sealed partial class MainForm
         bool remoteOrder = false,
         Action<AlteringPlan, long>? reportConfirmedQuantity = null,
         CancellationToken parentToken = default,
-        ScheduledAlteringRun? scheduled = null, bool preferExactBulk = false)
+        ScheduledAlteringRun? scheduled = null)
     {
         if (_multiAlteringRunning || parentToken.IsCancellationRequested)
             return false;
 
         bool isResume = resumeDirectory is not null;
+        bool preferExactBulk = !isResume && !remoteOrder && scheduled is null && _alteringPage.PreferExactBulk;
         // UI shortage evidence can be masked by a later global queue_full
         // response. Capture the selected entries before any asynchronous F9
         // work; live CLI inventory is still checked before gathering.
@@ -129,7 +130,7 @@ public sealed partial class MainForm
                     plans, rawAlteringData.RecipesAsync, rawAlteringData.WorksAsync,
                     (delay, ct) => Task.Delay(delay, ct), token,
                     message => _log.Write(message));
-            if (preferExactBulk && !isResume && !remoteOrder && scheduled is null)
+            if (preferExactBulk)
             {
                 var optimized = plans.Select(p =>
                     plans.Count(other => other.OutputName == p.OutputName) == 1
