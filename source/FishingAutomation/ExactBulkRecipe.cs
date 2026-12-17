@@ -45,6 +45,20 @@ internal static class ExactBulkRecipe
         AlteringPlan plan, IReadOnlyList<AlteringRecipe> catalog)
     {
         int size = Size(plan.OutputName);
+        if (size > 0 && plan.ProducedPerWork == size && plan.TargetQuantity > size &&
+            plan.TargetQuantity % size != 0 && !plan.AllowPaidButton)
+        {
+            var same = catalog.Where(x => x.DisplayName == plan.DisplayName).ToArray();
+            var smaller = same.Where(x => x.ProducedPerWork > 0 && x.ProducedPerWork < size &&
+                x.Alterable && x.MissingIngredients.Count == 0 &&
+                AlteringFacilityResolver.Resolve(x) == plan.FacilityName).ToArray();
+            if (smaller.Length != 1 || same.ElementAtOrDefault(plan.RecipeOrdinal - 1)?.ProducedPerWork != size)
+                return (plan, null);
+            var normalPlan = plan with { ProducedPerWork = smaller[0].ProducedPerWork,
+                RecipeOrdinal = Array.IndexOf(same, smaller[0]) + 1 };
+            var result = Split(normalPlan, catalog);
+            return result.Tail is null ? (plan, null) : result;
+        }
         if (size == 0 || plan.TargetQuantity <= size || plan.TargetQuantity % size == 0 ||
             plan.ProducedPerWork <= 0 || plan.ProducedPerWork >= size || plan.AllowPaidButton)
             return (Select(plan, catalog), null);

@@ -62,13 +62,15 @@ try
         Check(ExactBulkRecipe.Select(steelPlan, new[] { normalSteel, bulkSteel with { MissingIngredients = new[] { new AlteringIngredient("철괴", 5, 2) } } }) == steelPlan, "material veto");
     }
     {
-        var order = new AlteringPlan("금속 가공 시설", "강철괴", 210, 5, false);
+        var mixedSteelOrder = new AlteringPlan("금속 가공 시설", "강철괴", 210, 5, false);
         var small = new AlteringRecipe("강철괴", true, 5, null, Array.Empty<AlteringIngredient>());
         var large = small with { ProducedPerWork = 50 };
-        var mix = ExactBulkRecipe.Split(order, new[] { small, large });
+        var mix = ExactBulkRecipe.Split(mixedSteelOrder, new[] { small, large });
+        var fromBulk = ExactBulkRecipe.Split(mixedSteelOrder with { ProducedPerWork = 50, RecipeOrdinal = 2 }, new[] { small, large });
+        Check(fromBulk.Tail?.TargetQuantity == 10, "mixed from selected bulk");
         Check(mix.First.RequiredWorks == 4 && mix.First.ExpectedQuantity == 200 &&
             mix.Tail is { RequiredWorks: 2, ExpectedQuantity: 10 }, "210 steel mixed");
-        Check(ExactBulkRecipe.Split(order, new[] { small, large with { Alterable = false } }).Tail == null, "blocked mixed");
+        Check(ExactBulkRecipe.Split(mixedSteelOrder, new[] { small, large with { Alterable = false } }).Tail == null, "blocked mixed");
         Check(GatheringAutomation.ObservedGain(80, 196) == 116, "lucky gain exceeds 100");
         var one = new ItemStatusSnapshot("A", DateTimeOffset.Now, new[] { new ItemStatusRow("철", 2, null, 10) });
         var two = new ItemStatusSnapshot("B", DateTimeOffset.Now, new[] { new ItemStatusRow("철", 3, 4, 15) });
