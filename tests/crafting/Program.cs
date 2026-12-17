@@ -25,6 +25,13 @@ try
             Array.Empty<AlteringIngredient>())) == "식재료 가공 시설", "S3 processing " + product);
 
     }
+    for (int seasonJob = 0; seasonJob < 6; seasonJob++)
+    for (int seasonArmor = 0; seasonArmor < 3; seasonArmor++)
+    {
+        Check(SeasonThreePlan.Needs(false, seasonJob, seasonArmor, 0).Values.Sum() == 238, "서리 전체");
+        Check(SeasonThreePlan.Needs(true, seasonJob, seasonArmor, 0).Values.Sum() == 1372, "혹한 전체");
+    }
+    Check(SeasonThreePlan.Needs(true, 0, 0, 3)["탐닉의 마력석"] == 8, "반지 한 개");
     CraftingRestartSafetyTests.Run(Check);
     CraftingFoodRecipeCatalogTests.Run(Check);
 

@@ -26,21 +26,75 @@ internal sealed class ItemStatusForm : Form
         public override string ToString() => Snapshot.Character;
     }
 
+    private void ShowPlan()
+    {
+        var current = (_characters.SelectedItem as SavedCharacter)?.Snapshot;
+        var saved = _characters.Items.Cast<SavedCharacter>().Select(x => x.Snapshot).ToArray();
+        using var dialog = new Form { Text = "장비 재료 계산 · " + (current?.Character ?? "재고 미조회"),
+            ClientSize = new(940,510), StartPosition = FormStartPosition.CenterParent };
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 48, Padding = new(6) };
+        ComboBox Pick(string[] options)
+        {
+            var box = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 145 };
+            box.Items.AddRange(options);
+            box.SelectedIndex = 0;
+            bar.Controls.Add(box);
+            return box;
+        }
+        var tier = Pick(new[]{"서리","혹한"});
+        var job = Pick(SeasonThreePlan.Classes);
+        var armor = Pick(SeasonThreePlan.Armor);
+        var part = Pick(SeasonThreePlan.Parts);
+        var grid = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false,
+            AllowUserToDeleteRows = false, RowHeadersVisible = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.AllCells };
+        foreach (string title in new[]{"재료","필요","관측 합계","예상 부족","획득처"})
+            grid.Columns.Add(title,title);
+        foreach (var s in saved)
+            grid.Columns.Add("char" + grid.Columns.Count, s.Character + s.CheckedAt.ToLocalTime().ToString(" MM/dd HH:mm"));
+        void Render()
+        {
+            grid.Rows.Clear();
+            foreach (var (name, count) in SeasonThreePlan.Needs(tier.SelectedIndex == 1, job.SelectedIndex, armor.SelectedIndex, part.SelectedIndex))
+            {
+                ItemStatusRow? Find(ItemStatusSnapshot s) => s.Items.FirstOrDefault(x => x.Name.Replace(" ","") == name.Replace(" ",""));
+                long? total = current == null ? null : Find(current)?.ObservedTotal;
+                var cells = new List<object> { name, count, total?.ToString() ?? "—",
+                    total.HasValue ? Math.Max(0L,count-total.Value).ToString() : "—", SeasonThreePlan.Source(name) };
+                foreach (var s in saved)
+                {
+                    var row = Find(s);
+                    cells.Add(row?.Bag == null && row?.CharacterStorage == null ? "—" :
+                        ((row?.Bag ?? 0) + (row?.CharacterStorage ?? 0)).ToString());
+                }
+                grid.Rows.Add(cells.ToArray());
+            }
+        }
+        foreach (var box in bar.Controls.OfType<ComboBox>()) box.SelectedIndexChanged += (_,_) => Render();
+        dialog.Controls.Add(grid);
+        dialog.Controls.Add(bar);
+        dialog.Controls.Add(new Label { Dock = DockStyle.Bottom, Height = 48,
+            Text = "선택 캐릭터 관측 합계에 계정 창고 포함 · 캐릭터별 열은 가방과 개인 창고만 표시\n— 미확인 · 일부 창고 미조회 시 부족량이 크게 표시될 수 있습니다." });
+        Render();
+        dialog.ShowDialog(this);
+    }
+
     internal ItemStatusForm(MabinogiMobileCli cli, Func<bool> canQuery)
     {
         _cli = cli;
         _canQuery = canQuery;
         Text = "아이템 현황";
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new(840, 540);
-        MinimumSize = new(740, 400);
+        ClientSize = new(990, 540);
+        MinimumSize = new(930, 400);
 
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, ColumnCount = 1, Padding = new(12) };
         layout.RowStyles.Add(new(SizeType.Absolute, 42));
         layout.RowStyles.Add(new(SizeType.Absolute, 42));
         layout.RowStyles.Add(new(SizeType.Percent, 100));
         var filters = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
-        filters.Controls.AddRange(new Control[] { _characters, _search, _materials, _refresh });
+        var plan = new Button { Text = "장비 계산", AutoSize = true };
+        plan.Click += (_, _) => ShowPlan();
+        filters.Controls.AddRange(new Control[] { _characters, _search, _materials, _refresh, plan });
         layout.Controls.Add(filters, 0, 0);
         layout.Controls.Add(_status, 0, 1);
         layout.Controls.Add(_grid, 0, 2);
