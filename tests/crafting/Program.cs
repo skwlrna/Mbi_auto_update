@@ -48,6 +48,19 @@ try
               !AlteringFacilityTravelConfirmPolicy.ShouldConfirmAfterMoveClick(true,0,true) &&
               !AlteringFacilityTravelConfirmPolicy.ShouldConfirmAfterMoveClick(true,2,false), "travel popup guards");
     }
+    {
+        var steelPlan = new AlteringPlan("금속 가공 시설", "강철괴", 200, 3, false);
+        var normalSteel = new AlteringRecipe("강철괴", true, 3, null, Array.Empty<AlteringIngredient>());
+        var bulkSteel = normalSteel with { ProducedPerWork = 50 };
+        var steelCatalog = new[] { normalSteel, bulkSteel };
+        var pickedSteel = ExactBulkRecipe.Select(steelPlan, steelCatalog);
+        Check(pickedSteel.RequiredWorks == 4 && pickedSteel.ExpectedQuantity == 200 &&
+            pickedSteel.RecipeOrdinal == 2 && !pickedSteel.AllowPaidButton, "steel 50 x 4");
+        Check(ExactBulkRecipe.Select(steelPlan with { TargetQuantity = 201 }, steelCatalog).ProducedPerWork == 3, "no excess bulk");
+        Check(ExactBulkRecipe.Select(steelPlan, new[] { normalSteel, bulkSteel with { Alterable = false } }) == steelPlan, "blocked bulk");
+        Check(ExactBulkRecipe.Select(steelPlan, new[] { normalSteel, bulkSteel, bulkSteel }) == steelPlan, "ambiguous bulk");
+        Check(ExactBulkRecipe.Select(steelPlan, new[] { normalSteel, bulkSteel with { MissingIngredients = new[] { new AlteringIngredient("철괴", 5, 2) } } }) == steelPlan, "material veto");
+    }
     CraftingRestartSafetyTests.Run(Check);
     CraftingFoodRecipeCatalogTests.Run(Check);
 

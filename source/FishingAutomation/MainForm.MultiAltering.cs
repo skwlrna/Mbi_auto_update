@@ -24,7 +24,7 @@ public sealed partial class MainForm
         bool remoteOrder = false,
         Action<AlteringPlan, long>? reportConfirmedQuantity = null,
         CancellationToken parentToken = default,
-        ScheduledAlteringRun? scheduled = null)
+        ScheduledAlteringRun? scheduled = null, bool preferExactBulk = false)
     {
         if (_multiAlteringRunning || parentToken.IsCancellationRequested)
             return false;
@@ -129,6 +129,21 @@ public sealed partial class MainForm
                     plans, rawAlteringData.RecipesAsync, rawAlteringData.WorksAsync,
                     (delay, ct) => Task.Delay(delay, ct), token,
                     message => _log.Write(message));
+            if (preferExactBulk && !isResume && !remoteOrder && scheduled is null)
+            {
+                var optimized = plans.Select(p =>
+                    plans.Count(other => other.OutputName == p.OutputName) == 1
+                        ? ExactBulkRecipe.Select(p, recipes) : p).ToArray();
+                if (!plans.SequenceEqual(optimized))
+                {
+                    AlteringQueueStartGuard.EnsureStartable(optimized, recipes, currentWorks);
+                    for (int i = 0; i < optimized.Length; i++)
+                        if (plans[i] != optimized[i])
+                            _log.Write($"[대량 가공 자동 선택] {optimized[i].DisplayName} · {optimized[i].ProducedPerWork}개 × {optimized[i].RequiredWorks}회 · 1회 가능 확인, 전체 재료 미확인");
+                    plans = optimized;
+                    ResetAlteringStatus(plans);
+                }
+            }
             if (plans.Any(plan => recipes.Where(x => x.DisplayName == plan.DisplayName)
                     .ElementAtOrDefault(plan.RecipeOrdinal - 1)?.Reason == "queue_full"))
             {

@@ -150,6 +150,7 @@ public sealed partial class MainForm
         }
         private readonly MainForm _owner;
         internal bool IsAltering { get; }
+        internal bool PreferExactBulk { get; private set; } = true;
         private readonly Button? _inspect;
         internal readonly ListBox Items = new();
         internal readonly ComboBox Facility = new LauncherCombo();
@@ -398,6 +399,9 @@ public sealed partial class MainForm
             if (altering)
             {
                 var menu = new ContextMenuStrip();
+                var autoBulk = new ToolStripMenuItem("목표에 딱 맞는 대량 제법 우선 (F9)") { Checked = true, CheckOnClick = true };
+                autoBulk.CheckedChanged += (_, _) => { PreferExactBulk = autoBulk.Checked; SelectionChanged(); };
+                menu.Items.Add(autoBulk);
                 Items.ContextMenuStrip = menu;
                 Items.Disposed += (_, _) => menu.Dispose();
                 menu.Items.Add("선택 품목 · 최소 작업 횟수 제법 선택", null, (_, _) =>
@@ -1154,6 +1158,13 @@ public sealed partial class MainForm
                           (previewPlan.ExpectedQuantity > previewPlan.TargetQuantity
                               ? $" (목표보다 {previewPlan.ExpectedQuantity - previewPlan.TargetQuantity:N0}개 초과)" : "")
                         : "");
+                if (PreferExactBulk)
+                {
+                    var recommendation = ExactBulkRecipe.Select(previewPlan,
+                        _choices.OfType<RecipeChoice>().Select(x => x.Recipe).ToArray());
+                    if (recommendation != previewPlan)
+                        _materials.Text = $"F9 대량 우선 · {recommendation.ProducedPerWork}개 × {recommendation.RequiredWorks}회 · 시작 시 재확인 (우클릭 해제)";
+                }
             }
             else { _condition.Text = "품목을 선택하세요"; _materials.Text = "—"; Owned.Text = "—"; }
             UpdateExecution();
