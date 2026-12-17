@@ -399,7 +399,7 @@ public sealed partial class MainForm
             if (altering)
             {
                 var menu = new ContextMenuStrip();
-                var autoBulk = new ToolStripMenuItem("목표에 딱 맞는 대량 제법 우선 (F9)") { Checked = true, CheckOnClick = true };
+                var autoBulk = new ToolStripMenuItem("대량·일반 제법 조합 최적화 (F9)") { Checked = true, CheckOnClick = true };
                 autoBulk.CheckedChanged += (_, _) => { PreferExactBulk = autoBulk.Checked; SelectionChanged(); };
                 menu.Items.Add(autoBulk);
                 Items.ContextMenuStrip = menu;
@@ -1160,9 +1160,11 @@ public sealed partial class MainForm
                         : "");
                 if (PreferExactBulk)
                 {
-                    var recommendation = ExactBulkRecipe.Select(previewPlan,
+                    var (recommendation, tail) = ExactBulkRecipe.Split(previewPlan,
                         _choices.OfType<RecipeChoice>().Select(x => x.Recipe).ToArray());
-                    if (recommendation != previewPlan)
+                    if (tail is not null)
+                        _materials.Text = $"F9 혼합 예상 · {recommendation.ProducedPerWork}개 × {recommendation.RequiredWorks}회 + {tail.ProducedPerWork}개 × {tail.RequiredWorks}회 (우클릭 해제)";
+                    else if (recommendation != previewPlan)
                         _materials.Text = $"F9 대량 우선 · {recommendation.ProducedPerWork}개 × {recommendation.RequiredWorks}회 · 시작 시 재확인 (우클릭 해제)";
                 }
             }

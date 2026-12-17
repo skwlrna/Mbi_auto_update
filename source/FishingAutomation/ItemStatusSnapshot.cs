@@ -12,6 +12,25 @@ internal sealed record ItemStatusRow(string Name, long? Bag, long? CharacterStor
 
 internal sealed record ItemStatusSnapshot(string Character, DateTimeOffset CheckedAt, ItemStatusRow[] Items)
 {
+    // Stored characters may share a warehouse. Only use the selected snapshot for shared counts.
+    internal static ItemStatusRow[] Combined(IEnumerable<ItemStatusSnapshot> saved, ItemStatusSnapshot selected)
+    {
+        var shared = selected.Items.Where(r => r.AccountStorage.HasValue)
+            .GroupBy(r => r.Name).ToDictionary(g => g.Key, g => g.First().AccountStorage);
+        static long? Sum(IEnumerable<long?> values)
+        {
+            long? result = null;
+            foreach (long? n in values)
+                if (n.HasValue) result = checked((result ?? 0) + n.Value);
+            return result;
+        }
+        return saved.SelectMany(s => s.Items).GroupBy(r => r.Name)
+            .Select(g => new ItemStatusRow(g.Key, Sum(g.Select(r => r.Bag)),
+                Sum(g.Select(r => r.CharacterStorage)), shared.GetValueOrDefault(g.Key)))
+            .Where(r => r.Bag.HasValue || r.CharacterStorage.HasValue || r.AccountStorage.HasValue)
+            .OrderBy(r => r.Name).ToArray();
+    }
+
     internal static ItemStatusRow[] Parse(JsonElement data)
     {
         if (data.ValueKind != JsonValueKind.Array)

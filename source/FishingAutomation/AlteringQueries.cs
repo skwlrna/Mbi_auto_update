@@ -114,6 +114,17 @@ internal static class AlteringFacilityResolver
         string output = System.Text.RegularExpressions.Regex
             .Replace(displayName, @"\([^()]*\)$", "").Trim();
 
+        string? seasonFacility = output switch
+        {
+            "흑철강괴" or "운철괴" => "금속 가공 시설",
+            "특급 목재+" or "최상급 목재+" => "목재 가공 시설",
+            "특급 가죽+" or "최상급 가죽+" => "가죽 가공 시설",
+            "특급 옷감+" or "최상급 옷감+" => "옷감 가공 시설",
+            "겹겹 버섯 진액" or "겹겹 버섯 포자" or "불꽃의 결정" => "약품 가공 시설",
+            _ => null
+        };
+        if (seasonFacility != null) return seasonFacility;
+
         // Exact food names are checked before generic "가루/결정/포자" medicine
         // patterns so names such as 밀가루 never fall into the medicine facility.
         if (FoodRecipes.Contains(output) ||

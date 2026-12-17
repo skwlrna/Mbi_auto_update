@@ -61,6 +61,21 @@ try
         Check(ExactBulkRecipe.Select(steelPlan, new[] { normalSteel, bulkSteel, bulkSteel }) == steelPlan, "ambiguous bulk");
         Check(ExactBulkRecipe.Select(steelPlan, new[] { normalSteel, bulkSteel with { MissingIngredients = new[] { new AlteringIngredient("철괴", 5, 2) } } }) == steelPlan, "material veto");
     }
+    {
+        var order = new AlteringPlan("금속 가공 시설", "강철괴", 210, 5, false);
+        var small = new AlteringRecipe("강철괴", true, 5, null, Array.Empty<AlteringIngredient>());
+        var large = small with { ProducedPerWork = 50 };
+        var mix = ExactBulkRecipe.Split(order, new[] { small, large });
+        Check(mix.First.RequiredWorks == 4 && mix.First.ExpectedQuantity == 200 &&
+            mix.Tail is { RequiredWorks: 2, ExpectedQuantity: 10 }, "210 steel mixed");
+        Check(ExactBulkRecipe.Split(order, new[] { small, large with { Alterable = false } }).Tail == null, "blocked mixed");
+        Check(GatheringAutomation.ObservedGain(80, 196) == 116, "lucky gain exceeds 100");
+        var one = new ItemStatusSnapshot("A", DateTimeOffset.Now, new[] { new ItemStatusRow("철", 2, null, 10) });
+        var two = new ItemStatusSnapshot("B", DateTimeOffset.Now, new[] { new ItemStatusRow("철", 3, 4, 15) });
+        Check(ItemStatusSnapshot.Combined(new[] { one, two }, one).Single().ObservedTotal == 19, "shared warehouse counted once");
+        foreach (var (nameS3, categoryS3) in new[] { ("흑철강괴","금속"), ("특급 목재+","목재"), ("특급 가죽+","가죽"), ("특급 옷감+","옷감"), ("겹겹 버섯 포자","약품"), ("겹겹 버섯 진액","약품"), ("불꽃의 결정","약품") })
+            Check(AlteringFacilityResolver.Resolve(small with { DisplayName = nameS3 }) == categoryS3 + " 가공 시설", nameS3);
+    }
     CraftingRestartSafetyTests.Run(Check);
     CraftingFoodRecipeCatalogTests.Run(Check);
 
