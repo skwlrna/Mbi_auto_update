@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "version": "V3.3.68",
+  "purpose": "mixed_bulk_inventory",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "업데이트해",
+  "scope": "PR #495 대량·혼합 가공 및 재고 합산 업데이트",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true
+}
