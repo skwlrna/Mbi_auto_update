@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "version": "V3.3.67",
+  "purpose": "season3_production",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "진행해",
+  "scope": "3차 수정 후 1·2·3차 통합 배포",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true
+}

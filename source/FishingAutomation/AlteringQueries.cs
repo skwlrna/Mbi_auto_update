@@ -20,7 +20,7 @@ internal static class AlteringFacilityResolver
     {
         "마요네즈", "버터", "밀가루", "치즈", "면", "생크림", "물에 불린 콩", "두부", "두유",
         "숙성된 커다란 고기", "물에 불린 쌀", "밥", "말린 찻잎", "발효된 찻잎",
-        "헤이즐넛 오일", "오트밀", "식용유"
+        "헤이즐넛 오일", "오트밀", "식용유", "보리밥", "요거트", "물에 불린 보리"
     };
 
     private static readonly HashSet<string> MedicineRecipes = new(StringComparer.Ordinal)

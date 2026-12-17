@@ -395,6 +395,32 @@ public sealed partial class MainForm
                 root.ResumeLayout(true); fitting = false;
             }
             Resize += (_, _) => FitPage(); VisibleChanged += (_, _) => FitPage(); DpiChangedAfterParent += (_, _) => FitPage(); FitPage();
+            if (altering)
+            {
+                var menu = new ContextMenuStrip();
+                Items.ContextMenuStrip = menu;
+                Items.Disposed += (_, _) => menu.Dispose();
+                menu.Items.Add("선택 품목 · 최소 작업 횟수 제법 선택", null, (_, _) =>
+                {
+                    if (_owner.AnyRunning || _owner._starting || _loading || Items.SelectedItem is not RecipeChoice) return;
+                    string? output = OutputName;
+                    long target = (long)Quantity.Value;
+                    if (string.IsNullOrWhiteSpace(output) || target < 1) return;
+                    var best = Items.Items.OfType<RecipeChoice>()
+                        .Where(x => !x.Ambiguous && x.Recipe.Alterable && x.Recipe.ProducedPerWork > 0 &&
+                            new AlteringPlan(AlteringPlan.Facilities[0], x.Recipe.DisplayName, 1, x.Recipe.ProducedPerWork, false).OutputName == output)
+                        .Select(x => new { Choice = x, Runs = (target + x.Recipe.ProducedPerWork - 1) / x.Recipe.ProducedPerWork })
+                        .OrderBy(x => x.Runs).ThenBy(x => x.Runs * x.Choice.Recipe.ProducedPerWork).FirstOrDefault();
+                    if (best == null) MessageBox.Show(this, "현재 목록에 선택 가능한 제법이 없습니다.");
+                    else
+                    {
+                        Items.SelectedItem = best.Choice;
+                        long amount = best.Runs * best.Choice.Recipe.ProducedPerWork;
+                        MessageBox.Show(this, $"{best.Choice}\n목표 {target:N0}개 · {best.Runs:N0}회 · 기본 생산량 {amount:N0}개" +
+                            $"\n초과 {amount-target:N0}개 · 전체 재료 충족 여부는 시작 전에 확인하세요.", "제법 선택");
+                    }
+                });
+            }
             _search.TextChanged += (_, _) => Filter(); Items.SelectedIndexChanged += (_, _) => SelectionChanged(); Quantity.ValueChanged += (_, _) => SelectionChanged();
             Facility.SelectedIndexChanged += (_, _) => { UpdateFacilityTabs(); Filter(); };
             Owned.Text = "—"; UpdateExecution();
@@ -1122,7 +1148,12 @@ public sealed partial class MainForm
                 var previewPlan = new AlteringPlan(
                     facility, r.Recipe.DisplayName, (int)Quantity.Value, r.Recipe.ProducedPerWork, false, r.Ordinal);
                 _materials.Text = AlteringMaterialEstimate.Describe(previewPlan, r.Recipe) +
-                    $" · 1회 {r.Recipe.ProducedPerWork}개";
+                    $" · 1회 {r.Recipe.ProducedPerWork}개" +
+                    (r.Recipe.ProducedPerWork is 34 or 50
+                        ? $" × {previewPlan.RequiredWorks:N0}회 = {previewPlan.ExpectedQuantity:N0}개" +
+                          (previewPlan.ExpectedQuantity > previewPlan.TargetQuantity
+                              ? $" (목표보다 {previewPlan.ExpectedQuantity - previewPlan.TargetQuantity:N0}개 초과)" : "")
+                        : "");
             }
             else { _condition.Text = "품목을 선택하세요"; _materials.Text = "—"; Owned.Text = "—"; }
             UpdateExecution();

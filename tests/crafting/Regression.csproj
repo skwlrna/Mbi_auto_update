@@ -8,6 +8,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../source/FishingAutomation/ItemStatusSnapshot.cs" Link="ItemStatusSnapshot.cs" />
+    <Compile Include="../../source/FishingAutomation/AlteringFacilityTravelConfirmPolicy.cs" Link="AlteringFacilityTravelConfirmPolicy.cs" />
+    <Compile Include="../../source/FishingAutomation/SeasonThreePlan.cs" Link="SeasonThreePlan.cs" />
     <Compile Include="../../source/FishingAutomation/CraftingQuestText.cs" Link="CraftingQuestText.cs" />
     <Compile Include="../../source/FishingAutomation/ProductionStageMachine.cs" Link="ProductionStageMachine.cs" />
     <Compile Include="../../source/FishingAutomation/CraftingHubLayout.cs" Link="CraftingHubLayout.cs" />
