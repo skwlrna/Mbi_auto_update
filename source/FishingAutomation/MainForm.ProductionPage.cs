@@ -402,6 +402,11 @@ public sealed partial class MainForm
                 var autoBulk = new ToolStripMenuItem("대량·일반 제법 조합 최적화 (F9)") { Checked = true, CheckOnClick = true };
                 autoBulk.CheckedChanged += (_, _) => { PreferExactBulk = autoBulk.Checked; SelectionChanged(); };
                 menu.Items.Add(autoBulk);
+                menu.Items.Add("선택 제법 재료 계산 · 부족분 등록", null, async (_, _) =>
+                {
+                    if (Items.SelectedItem is RecipeChoice r && !r.Ambiguous)
+                        await _owner.ShowNeedsAsync(r.Recipe.DisplayName, (int)Quantity.Value, r.Recipe.ProducedPerWork, r.Ordinal);
+                });
                 Items.ContextMenuStrip = menu;
                 Items.Disposed += (_, _) => menu.Dispose();
                 menu.Items.Add("선택 품목 · 최소 작업 횟수 제법 선택", null, (_, _) =>
@@ -623,6 +628,33 @@ public sealed partial class MainForm
             _queueFeedback.Text = message;
             _queueFeedback.ForeColor = success ? Green : _taskPalette.Warning;
             _owner._log.Write((IsAltering ? "[다중가공 설정] " : "[순차채집 설정] ") + message);
+        }
+
+        internal string QueueNeed(ProductionNeed need, IReadOnlyList<AlteringRecipe> recipes, bool toolOk)
+        {
+            if (_loading || _owner.AnyRunning || _owner._starting || need.Missing <= 0)
+                return "작업 중이거나 부족량 없음";
+            if (!IsAltering)
+            {
+                if (!toolOk || need.Required > 1000000 || LivingSkillGatheringCatalog.IsQuestOnlyMaterial(need.Name) ||
+                    !LivingSkillGatheringCatalog.TryResolveBulk(need.Name, out _)) return "채집 경로 또는 도구 미확인";
+                var entries = _alteringQueue.Items.Cast<GatheringQueueChoice>().ToArray();
+                if (entries.Length >= 5 || entries.Any(x => x.DisplayName == need.Name)) return "채집 목록 가득 참 또는 중복";
+                _alteringQueue.Items.Add(new GatheringQueueChoice(need.Name, (int)need.Required));
+            }
+            else
+            {
+                var candidates = recipes.Where(x => x.DisplayName == need.Name).ToArray();
+                if (need.Missing > 1000000 || candidates.Length != 1 ||
+                    RecipeFacility(candidates[0]) is not string facility ||
+                    _alteringQueue.Items.Cast<AlteringQueueChoice>().Any(x => x.Plan.OutputName == need.Name))
+                    return "가공 제법 미확인·복수 또는 중복";
+                var plan = new AlteringPlan(facility, need.Name, (int)need.Missing, candidates[0].ProducedPerWork, false);
+                plan.Validate();
+                _alteringQueue.Items.Add(new AlteringQueueChoice(plan, candidates[0]));
+            }
+            UpdateExecution();
+            return IsAltering ? "가공 등록" : "채집 등록";
         }
 
         private void AddCurrentAlteringQueue()

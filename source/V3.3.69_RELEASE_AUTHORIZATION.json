@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "version": "V3.3.69",
+  "purpose": "mixed_resume_materials",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "전부다 수정하고 배포해",
+  "scope": "혼합 가공 복구·재고·재료 계산·던전 선택 보완",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true
+}

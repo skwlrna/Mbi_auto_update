@@ -74,9 +74,20 @@ try
         Check(GatheringAutomation.ObservedGain(80, 196) == 116, "lucky gain exceeds 100");
         var one = new ItemStatusSnapshot("A", DateTimeOffset.Now, new[] { new ItemStatusRow("철", 2, null, 10) });
         var two = new ItemStatusSnapshot("B", DateTimeOffset.Now, new[] { new ItemStatusRow("철", 3, 4, 15) });
+        Check(ItemStatusSnapshot.Combined(new[] { one, two }, one).Single().ObservedTotal == 12, "unknown group isolated");
+        one = one with { StorageGroup = "A1" };
+        two = two with { StorageGroup = "A1" };
+        Check(ItemStatusSnapshot.Combined(new[] { one, two with { StorageGroup = "A2" } }, one).Single().ObservedTotal == 12, "different account isolated");
         Check(ItemStatusSnapshot.Combined(new[] { one, two }, one).Single().ObservedTotal == 19, "shared warehouse counted once");
         foreach (var (nameS3, categoryS3) in new[] { ("흑철강괴","금속"), ("특급 목재+","목재"), ("특급 가죽+","가죽"), ("특급 옷감+","옷감"), ("겹겹 버섯 포자","약품"), ("겹겹 버섯 진액","약품"), ("불꽃의 결정","약품") })
             Check(AlteringFacilityResolver.Resolve(small with { DisplayName = nameS3 }) == categoryS3 + " 가공 시설", nameS3);
+    }
+    {
+        var materialNeed = ProductionNeed.Calculate("철괴", 12, 18, 4);
+        Check(materialNeed.Required == 48 && materialNeed.Missing == 30, "recipe shortage");
+        var remainder = new MixedRemainder("금속 가공 시설", "강철괴", 10, 5, 1);
+        var restoredTail = JsonSerializer.Deserialize<MixedRemainder>(JsonSerializer.Serialize(remainder))!.Restore();
+        Check(restoredTail.RequiredWorks == 2 && !restoredTail.AllowPaidButton, "remainder round trip");
     }
     CraftingRestartSafetyTests.Run(Check);
     CraftingFoodRecipeCatalogTests.Run(Check);

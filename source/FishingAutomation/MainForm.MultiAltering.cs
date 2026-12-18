@@ -24,7 +24,7 @@ public sealed partial class MainForm
         bool remoteOrder = false,
         Action<AlteringPlan, long>? reportConfirmedQuantity = null,
         CancellationToken parentToken = default,
-        ScheduledAlteringRun? scheduled = null, CliIdentityContext? continuationOwner = null)
+        ScheduledAlteringRun? scheduled = null, CliIdentityContext? continuationOwner = null, int priorOutput = 0)
     {
         if (_multiAlteringRunning || parentToken.IsCancellationRequested)
             return false;
@@ -73,8 +73,8 @@ public sealed partial class MainForm
         _dungeonStoppedAt = null;
         _productionLastMode = "가공";
         _productionDisplayName = "다중가공";
-        _productionTargetQuantity = checked(plans.Sum(x => x.TargetQuantity));
-        _productionCurrentQuantity = 0;
+        _productionTargetQuantity = checked(priorOutput + plans.Sum(x => x.TargetQuantity));
+        _productionCurrentQuantity = priorOutput;
         _productionFacilityName = "시설별 병렬 배치";
         _productionProgressSummary = $"다중가공 준비 · {plans.Count}종 · 시설별 품목 순차 7칸 배치";
         if (!remoteOrder)
@@ -158,7 +158,7 @@ public sealed partial class MainForm
                         if (plans[i] != optimized[i])
                             _log.Write($"[대량 가공 자동 선택] {optimized[i].DisplayName} · {optimized[i].ProducedPerWork}개 × {optimized[i].RequiredWorks}회 · 1회 가능 확인, 전체 재료 미확인");
                     plans = optimized;
-                    _productionTargetQuantity = plans.Sum(p => p.TargetQuantity);
+
                     ResetAlteringStatus(plans);
                 }
             }
@@ -222,6 +222,21 @@ public sealed partial class MainForm
                 _log.Write("[다중가공] 독립 신규 장부 생성 · " + sessionDir +
                     " · 과거 F05 미확정 기록 변경 없음");
             }
+            if (isResume)
+            {
+                tails.AddRange(batchStore.RestoreRemainders(plans));
+                priorOutput = batchStore.PriorOutput;
+                if (tails.Count > 0)
+                {
+                    if (!identity.Baseline.HasDurableMultiIdentity || remoteOrder || scheduled is not null)
+                        throw new InvalidOperationException("혼합 잔량은 동일 캐릭터에서 직접 이어하기가 필요합니다.");
+                    splitOwner = identity.Baseline;
+                    _log.Write($"[혼합 가공] 저장한 일반 제법 잔량 {tails.Sum(p => p.TargetQuantity)}개 복원");
+                }
+            }
+            else batchStore.SaveMixedOrder(tails, priorOutput);
+            _productionTargetQuantity = checked(priorOutput + plans.Sum(x => x.TargetQuantity) + tails.Sum(x => x.TargetQuantity));
+            _productionCurrentQuantity = priorOutput;
             scheduledDirectory = sessionDir;
             // A new CLI observation rebuilds physical slot state for this run.
             currentWorks = await rawAlteringData.WorksAsync(token);
@@ -229,13 +244,14 @@ public sealed partial class MainForm
             if (batchStore.IsTerminal)
             {
                 await Task.Run(batchStore.Cleanup, token);
-                _productionCurrentQuantity = _productionTargetQuantity;
+                _productionCurrentQuantity = _productionTargetQuantity - tails.Sum(x => x.TargetQuantity);
                 foreach (var plan in plans) SeedAlteringStatus(plan, plan.TargetQuantity, 0);
                 _productionProgressSummary = "다중가공 저장된 전체 완료 확인 · 신규 등록 없음";
                 _log.Write("[다중가공] 전체 완료 확정 기록 복원 · 게임 입력 없이 정리만 완료");
                 SetStatus("다중가공 완료", Green);
                 completed = true;
-                return true;
+                reachedTarget = true;
+                goto FinishBatch;
             }
 
             var windows = WindowTools.EnumerateVisibleWindows();
@@ -680,7 +696,7 @@ public sealed partial class MainForm
                     UpdateAlteringStatus(plan, p);
                     progress[key] = p.ConfirmedQuantity;
                     reportConfirmedQuantity?.Invoke(plan, p.ConfirmedQuantity);
-                    _productionCurrentQuantity = progress.Values.Sum();
+                    _productionCurrentQuantity = checked(priorOutput + progress.Values.Sum());
                     _productionProgressSummary =
                         $"다중가공 {_productionCurrentQuantity:N0}/{_productionTargetQuantity:N0} · " +
                         $"{plan.DisplayName} {p.ConfirmedQuantity:N0}/{p.TargetQuantity:N0} · " +
@@ -691,7 +707,7 @@ public sealed partial class MainForm
                 });
             }
 
-            _productionCurrentQuantity = progress.Values.Sum();
+            _productionCurrentQuantity = checked(priorOutput + progress.Values.Sum());
             _productionProgressSummary =
                 $"중간관리자 {(isResume ? "이전 배치 재개" : "신규 배치 시작")} · {_productionCurrentQuantity:N0}/{_productionTargetQuantity:N0} · " +
                 $"시설별 품목 순차 7칸 배치";
@@ -1129,7 +1145,7 @@ public sealed partial class MainForm
             completed = true;
             int rawExhaustedCount = plans.Count(p =>
                 batchStore.Session(p).MultiState == MultiAlteringItemState.RawMaterialExhausted);
-            _productionCurrentQuantity = progress.Values.Sum();
+            _productionCurrentQuantity = checked(priorOutput + progress.Values.Sum());
             if (rawExhaustedCount > 0)
             {
                 _productionProgressSummary =
@@ -1141,7 +1157,7 @@ public sealed partial class MainForm
             }
             else
             {
-                _productionCurrentQuantity = _productionTargetQuantity;
+                _productionCurrentQuantity = _productionTargetQuantity - tails.Sum(x => x.TargetQuantity);
                 _productionProgressSummary =
                     $"다중가공 {plans.Count}/{plans.Count}종 완료 · 시설별 품목 순차 배치 운용 완료";
                 NoteMultiAlteringAction("모든 다중가공 작업 완료 · 수령 및 확인 완료");
@@ -1333,6 +1349,7 @@ public sealed partial class MainForm
             UpdateStats();
             RefreshProductionDashboard();
         }
+        FinishBatch:
         if (reachedTarget && tails.Count > 0 && splitOwner is not null)
         {
             if (_stopAfterAlteringItem || token.IsCancellationRequested || parentToken.IsCancellationRequested ||
@@ -1342,7 +1359,7 @@ public sealed partial class MainForm
                 return false;
             }
             _log.Write("[혼합 가공] 대량분 수령 완료 · 일반 제법 잔량 검증 시작");
-            return await StartMultiAlteringAsync(tails, parentToken: parentToken, continuationOwner: splitOwner);
+            return await StartMultiAlteringAsync(tails, parentToken: parentToken, continuationOwner: splitOwner, priorOutput: checked(priorOutput + plans.Sum(p => p.TargetQuantity)));
         }
         return reachedTarget;
     }

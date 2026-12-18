@@ -204,7 +204,7 @@ public sealed partial class MainForm
 
             Items.AccessibleName = "제작 품목"; StyleListBox(Items);
             _craftingQueue.AccessibleName = "순차 제작 대기 목록"; StyleListBox(_craftingQueue);
-            _search.PlaceholderText = "품목을 검색하세요"; StyleField(_search);
+            _search.PlaceholderText = "품목 검색 · 우클릭 재료 조회"; StyleField(_search);
             Quantity.Minimum = 1; Quantity.Maximum = 1_000_000; Quantity.Value = 100; StyleField(Quantity);
             Quantity.AccessibleName = "제작 목표 수량";
 
@@ -313,6 +313,14 @@ public sealed partial class MainForm
                 root.ResumeLayout(true); fitting = false;
             }
             Resize += (_, _) => FitPage(); VisibleChanged += (_, _) => FitPage(); DpiChangedAfterParent += (_, _) => FitPage(); FitPage();
+            var needs = new ContextMenuStrip();
+            needs.Items.Add("제작·도구 재료 계산 및 부족분 등록", null, async (_, _) =>
+            {
+                if (!SelectedAmbiguous && Items.SelectedItem is CraftingChoice r)
+                    await _owner.ShowNeedsAsync(r.Item.DisplayName, (int)Quantity.Value, r.Item.ProducedPerCraft, 0);
+            });
+            Items.ContextMenuStrip = needs;
+            Items.Disposed += (_, _) => needs.Dispose();
             _search.TextChanged += (_, _) => Filter(); Items.SelectedIndexChanged += (_, _) => SelectionChanged();
             Quantity.ValueChanged += (_, _) => SelectionChanged(); UpdateExecution();
         }

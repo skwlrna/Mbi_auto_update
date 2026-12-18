@@ -24,13 +24,13 @@ internal sealed class ItemStatusForm : Form
 
     private sealed record SavedCharacter(string Key, ItemStatusSnapshot Snapshot)
     {
-        public override string ToString() => Snapshot.Character;
+        public override string ToString() => Snapshot.Character + (Snapshot.Stale ? " (24시간 경과)" : "");
     }
 
     private void ShowPlan()
     {
         var current = (_characters.SelectedItem as SavedCharacter)?.Snapshot;
-        var saved = _characters.Items.Cast<SavedCharacter>().Select(x => x.Snapshot).ToArray();
+        var saved = _characters.Items.Cast<SavedCharacter>().Select(x => x.Snapshot).Where(x => current?.SameGroup(x) == true).ToArray();
         using var dialog = new Form { Text = "장비 재료 계산 · " + (current?.Character ?? "재고 미조회"),
             ClientSize = new(940,510), StartPosition = FormStartPosition.CenterParent };
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 48, Padding = new(6) };
@@ -56,9 +56,18 @@ internal sealed class ItemStatusForm : Form
             grid.Columns.Add(title,title);
         foreach (var s in saved)
             grid.Columns.Add("char" + grid.Columns.Count, s.Character + s.CheckedAt.ToLocalTime().ToString(" MM/dd HH:mm"));
+        var ready = new Label { Dock = DockStyle.Bottom, Height = 48 };
         void Render()
         {
             grid.Rows.Clear();
+            var stock = (all.Checked ? combined : current)?.Items ?? Array.Empty<ItemStatusRow>();
+            var possible = Enumerable.Range(1, SeasonThreePlan.Parts.Length - 1)
+                .Where(i => SeasonThreePlan.Needs(tier.SelectedIndex == 1, job.SelectedIndex, armor.SelectedIndex, i)
+                    .All(pair => stock.Any(row => row.Name == pair.Key && row.ObservedTotal >= pair.Value)))
+                .Select(i => SeasonThreePlan.Parts[i]).ToArray();
+            ready.Text = "부위별 재료 충족 (각각 1개 기준) · " + (possible.Length == 0 ? "확인된 부위 없음" : string.Join(", ", possible)) +
+                (current?.StorageGroup == null ? "\n계정·서버 미확인 · 합산 제한, 캐릭터별 새로고침 필요" :
+                 saved.Any(x => x.Stale) ? "\n24시간 경과한 저장값 포함 가능" : "");
             foreach (var (name, count) in SeasonThreePlan.Needs(tier.SelectedIndex == 1, job.SelectedIndex, armor.SelectedIndex, part.SelectedIndex))
             {
                 ItemStatusRow? Find(ItemStatusSnapshot s) => s.Items.FirstOrDefault(x => x.Name.Replace(" ","") == name.Replace(" ",""));
@@ -80,9 +89,10 @@ internal sealed class ItemStatusForm : Form
         shortage.CheckedChanged += (_, _) => Render();
         foreach (var box in bar.Controls.OfType<ComboBox>()) box.SelectedIndexChanged += (_,_) => Render();
         dialog.Controls.Add(grid);
+        dialog.Controls.Add(ready);
         dialog.Controls.Add(bar);
         dialog.Controls.Add(new Label { Dock = DockStyle.Bottom, Height = 48,
-            Text = "전체 합산은 저장된 캐릭터의 가방·개인 창고와 선택 캐릭터의 공용 창고 1회 포함\n— 미확인 · 일부 창고 미조회 시 부족량이 크게 표시될 수 있습니다." });
+            Text = "전체 합산은 같은 계정·서버 캐릭터의 가방·개인 창고와 선택 캐릭터의 공용 창고 1회 포함\n— 미확인 · 일부 창고 미조회 시 부족량이 크게 표시될 수 있습니다." });
         Render();
         dialog.ShowDialog(this);
     }
@@ -190,7 +200,7 @@ internal sealed class ItemStatusForm : Form
 
             string label = before.CharacterName ?? before.CharacterId!;
             if (before.RealmName is { } realm) label = $"{label} ({realm})";
-            var snapshot = new ItemStatusSnapshot(label, DateTimeOffset.Now, items);
+            var snapshot = new ItemStatusSnapshot(label, DateTimeOffset.Now, items) { StorageGroup = ItemStatusSnapshot.GroupFor(before) };
             Directory.CreateDirectory(SnapshotDirectory);
             string destination = Path.Combine(SnapshotDirectory, key + ".json");
             string temporary = Path.Combine(SnapshotDirectory, Guid.NewGuid().ToString("N") + ".tmp");
@@ -238,8 +248,11 @@ internal sealed class ItemStatusForm : Form
         if (_all.Checked)
         {
             rows = ItemStatusSnapshot.Combined(_characters.Items.Cast<SavedCharacter>().Select(x => x.Snapshot), snapshot);
-            _status.Text = (message == null ? "" : message + " · ") + "저장 시점이 다른 전체 캐릭터 합산 · 공용 창고는 선택 캐릭터 기준 1회 · — 미확인";
+            _status.Text = (message == null ? "" : message + " · ") + "같은 계정·서버 합산 · 공용 창고는 선택 캐릭터 기준 1회 · — 미확인";
         }
+        if (_all.Checked && snapshot.StorageGroup == null) _status.Text += " · 계정·서버 미확인으로 선택 캐릭터만 표시";
+        if (snapshot.Stale || (_all.Checked && _characters.Items.Cast<SavedCharacter>().Any(s => snapshot.SameGroup(s.Snapshot) && s.Snapshot.Stale)))
+            _status.Text += " · 24시간 경과";
         foreach (var row in rows)
         {
             if (!row.Name.Contains(term, StringComparison.CurrentCultureIgnoreCase)) continue;
