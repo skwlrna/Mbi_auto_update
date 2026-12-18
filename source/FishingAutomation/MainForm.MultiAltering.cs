@@ -24,12 +24,15 @@ public sealed partial class MainForm
         bool remoteOrder = false,
         Action<AlteringPlan, long>? reportConfirmedQuantity = null,
         CancellationToken parentToken = default,
-        ScheduledAlteringRun? scheduled = null)
+        ScheduledAlteringRun? scheduled = null, CliIdentityContext? continuationOwner = null)
     {
         if (_multiAlteringRunning || parentToken.IsCancellationRequested)
             return false;
 
         bool isResume = resumeDirectory is not null;
+        var tails = new List<AlteringPlan>();
+        CliIdentityContext? splitOwner = null;
+        bool preferExactBulk = continuationOwner is null && !isResume && !remoteOrder && scheduled is null && _alteringPage.PreferExactBulk;
         // UI shortage evidence can be masked by a later global queue_full
         // response. Capture the selected entries before any asynchronous F9
         // work; live CLI inventory is still checked before gathering.
@@ -107,6 +110,9 @@ public sealed partial class MainForm
             var gatheringData = new GatheringCliData(_cli);
             var identity = await CliIdentityGuard.CaptureForMultiAlteringAsync(
                 _cli, token, allowLimitedFreshTest: true);
+            if (continuationOwner is not null && (continuationOwner.ConflictsWith(identity.Baseline) ||
+                ItemStatusSnapshot.IdentityKey(continuationOwner) != ItemStatusSnapshot.IdentityKey(identity.Baseline)))
+                throw new InvalidOperationException("혼합 가공 캐릭터 변경 · 잔량 작업 중지");
             if (scheduled is not null && !scheduled.Identity.Matches(identity.Baseline))
                 throw new InvalidOperationException("스케줄러 시작 후 캐릭터가 바뀌어 작업을 중단했습니다.");
             singleCharacterMode = !identity.Baseline.HasDurableMultiIdentity;
@@ -129,6 +135,33 @@ public sealed partial class MainForm
                     plans, rawAlteringData.RecipesAsync, rawAlteringData.WorksAsync,
                     (delay, ct) => Task.Delay(delay, ct), token,
                     message => _log.Write(message));
+            if (preferExactBulk)
+            {
+                var optimized = plans.Select(p =>
+                {
+                    if (plans.Count(other => other.OutputName == p.OutputName) != 1) return p;
+                    if (combinedAbyss || !identity.Baseline.HasDurableMultiIdentity)
+                        return ExactBulkRecipe.Select(p, recipes);
+                    var (first, tail) = ExactBulkRecipe.Split(p, recipes);
+                    if (tail is not null)
+                    {
+                        tails.Add(tail);
+                        splitOwner = identity.Baseline;
+                        _log.Write($"[혼합 가공] {p.OutputName} 대량 {first.TargetQuantity}개 수령 후 일반 목표 {tail.TargetQuantity}개 · 중단 시 잔량은 별도 확인");
+                    }
+                    return first;
+                }).ToArray();
+                if (!plans.SequenceEqual(optimized))
+                {
+                    AlteringQueueStartGuard.EnsureStartable(optimized, recipes, currentWorks);
+                    for (int i = 0; i < optimized.Length; i++)
+                        if (plans[i] != optimized[i])
+                            _log.Write($"[대량 가공 자동 선택] {optimized[i].DisplayName} · {optimized[i].ProducedPerWork}개 × {optimized[i].RequiredWorks}회 · 1회 가능 확인, 전체 재료 미확인");
+                    plans = optimized;
+                    _productionTargetQuantity = plans.Sum(p => p.TargetQuantity);
+                    ResetAlteringStatus(plans);
+                }
+            }
             if (plans.Any(plan => recipes.Where(x => x.DisplayName == plan.DisplayName)
                     .ElementAtOrDefault(plan.RecipeOrdinal - 1)?.Reason == "queue_full"))
             {
@@ -1299,6 +1332,17 @@ public sealed partial class MainForm
             RefreshModeStatus();
             UpdateStats();
             RefreshProductionDashboard();
+        }
+        if (reachedTarget && tails.Count > 0 && splitOwner is not null)
+        {
+            if (_stopAfterAlteringItem || token.IsCancellationRequested || parentToken.IsCancellationRequested ||
+                IsDisposed || Disposing || _combinedAlteringRequested || AnyRunning)
+            {
+                _log.Write("[혼합 가공] 잔량 자동 시작 취소 · 수령량 확인 필요");
+                return false;
+            }
+            _log.Write("[혼합 가공] 대량분 수령 완료 · 일반 제법 잔량 검증 시작");
+            return await StartMultiAlteringAsync(tails, parentToken: parentToken, continuationOwner: splitOwner);
         }
         return reachedTarget;
     }

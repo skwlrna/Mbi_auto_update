@@ -51,6 +51,9 @@ internal sealed class RecoveredEmptyBottleGatheringHoldException :
 
 internal sealed class GatheringAutomation
 {
+    internal static long ObservedGain(long baseline, long current)
+        => current >= baseline && baseline >= 0 ? current - baseline :
+            throw new InvalidOperationException("채집 재고 감소 · 수량 재확인 필요");
     private readonly IGatheringData _data;
     private readonly IGatheringScreen _screen;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
@@ -171,7 +174,7 @@ internal sealed class GatheringAutomation
 
                 long count = await ReadGatheringCountAsync(plan.DisplayName, ct);
                 if (count < baseline) throw new InvalidOperationException("채집 중 대상 재료의 보유 수량이 감소해 수량을 확정할 수 없습니다.");
-                long gained = count - baseline;
+                long gained = ObservedGain(baseline, count);
                 if (gained < Gained) throw new InvalidOperationException("채집 중 재료가 소비되어 추가 수량 확인을 중단합니다.");
                 idlePolls = gained > Gained ? 0 : idlePolls + 1;
                 Gained = gained;
@@ -283,7 +286,9 @@ internal sealed class GatheringAutomation
                 throw new InvalidOperationException("채집 작업 시작 증거가 없어 완료 처리할 수 없습니다.");
             _workFence.ConfirmInventoryIncrease(
                 workTicket, baseline, finalCount, plan.TargetQuantity);
-            Gained = finalCount - baseline;
+            Gained = ObservedGain(baseline, finalCount);
+            if (Gained > plan.TargetQuantity)
+                Log?.Invoke($"[자동 채집] 목표 초과 획득 +{Gained - plan.TargetQuantity}개 · 실측 총 +{Gained}개");
             Log?.Invoke($"[자동 채집] 완료 · {plan.DisplayName} +{Gained}개 · CLI 수량 검증 완료");
         }
         catch (Exception)

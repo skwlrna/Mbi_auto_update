@@ -12,6 +12,7 @@ internal sealed class ItemStatusForm : Form
     private readonly ComboBox _characters = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 210 };
     private readonly TextBox _search = new() { PlaceholderText = "아이템 이름 검색", Width = 185 };
     private readonly CheckBox _materials = new() { Text = "영혼석·마력석", AutoSize = true };
+    private readonly CheckBox _all = new() { Text = "전체 합산", AutoSize = true };
     private readonly Button _refresh = new() { Text = "새로고침", AutoSize = true };
     private readonly Label _status = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
     private readonly DataGridView _grid = new()
@@ -45,6 +46,10 @@ internal sealed class ItemStatusForm : Form
         var job = Pick(SeasonThreePlan.Classes);
         var armor = Pick(SeasonThreePlan.Armor);
         var part = Pick(SeasonThreePlan.Parts);
+        var all = new CheckBox { Text = "전체 합산", Checked = _all.Checked, AutoSize = true };
+        var shortage = new CheckBox { Text = "부족만", AutoSize = true };
+        bar.Controls.AddRange(new Control[] { all, shortage });
+        var combined = current == null ? null : current with { Items = ItemStatusSnapshot.Combined(saved, current) };
         var grid = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false,
             AllowUserToDeleteRows = false, RowHeadersVisible = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.AllCells };
         foreach (string title in new[]{"재료","필요","관측 합계","예상 부족","획득처"})
@@ -57,7 +62,9 @@ internal sealed class ItemStatusForm : Form
             foreach (var (name, count) in SeasonThreePlan.Needs(tier.SelectedIndex == 1, job.SelectedIndex, armor.SelectedIndex, part.SelectedIndex))
             {
                 ItemStatusRow? Find(ItemStatusSnapshot s) => s.Items.FirstOrDefault(x => x.Name.Replace(" ","") == name.Replace(" ",""));
-                long? total = current == null ? null : Find(current)?.ObservedTotal;
+                var source = all.Checked ? combined : current;
+                long? total = source == null ? null : Find(source)?.ObservedTotal;
+                if (shortage.Checked && (!total.HasValue || total.Value >= count)) continue;
                 var cells = new List<object> { name, count, total?.ToString() ?? "—",
                     total.HasValue ? Math.Max(0L,count-total.Value).ToString() : "—", SeasonThreePlan.Source(name) };
                 foreach (var s in saved)
@@ -69,11 +76,13 @@ internal sealed class ItemStatusForm : Form
                 grid.Rows.Add(cells.ToArray());
             }
         }
+        all.CheckedChanged += (_, _) => Render();
+        shortage.CheckedChanged += (_, _) => Render();
         foreach (var box in bar.Controls.OfType<ComboBox>()) box.SelectedIndexChanged += (_,_) => Render();
         dialog.Controls.Add(grid);
         dialog.Controls.Add(bar);
         dialog.Controls.Add(new Label { Dock = DockStyle.Bottom, Height = 48,
-            Text = "선택 캐릭터 관측 합계에 계정 창고 포함 · 캐릭터별 열은 가방과 개인 창고만 표시\n— 미확인 · 일부 창고 미조회 시 부족량이 크게 표시될 수 있습니다." });
+            Text = "전체 합산은 저장된 캐릭터의 가방·개인 창고와 선택 캐릭터의 공용 창고 1회 포함\n— 미확인 · 일부 창고 미조회 시 부족량이 크게 표시될 수 있습니다." });
         Render();
         dialog.ShowDialog(this);
     }
@@ -84,8 +93,8 @@ internal sealed class ItemStatusForm : Form
         _canQuery = canQuery;
         Text = "아이템 현황";
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new(990, 540);
-        MinimumSize = new(930, 400);
+        ClientSize = new(1080, 540);
+        MinimumSize = new(1040, 400);
 
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, ColumnCount = 1, Padding = new(12) };
         layout.RowStyles.Add(new(SizeType.Absolute, 42));
@@ -94,7 +103,7 @@ internal sealed class ItemStatusForm : Form
         var filters = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
         var plan = new Button { Text = "장비 계산", AutoSize = true };
         plan.Click += (_, _) => ShowPlan();
-        filters.Controls.AddRange(new Control[] { _characters, _search, _materials, _refresh, plan });
+        filters.Controls.AddRange(new Control[] { _characters, _search, _materials, _all, _refresh, plan });
         layout.Controls.Add(filters, 0, 0);
         layout.Controls.Add(_status, 0, 1);
         layout.Controls.Add(_grid, 0, 2);
@@ -107,6 +116,7 @@ internal sealed class ItemStatusForm : Form
         _grid.Columns.Add("account", "공용 보관함");
         _grid.Columns.Add("total", "확인된 합계");
         _search.TextChanged += (_, _) => RenderRows();
+        _all.CheckedChanged += (_, _) => RenderRows();
         _materials.CheckedChanged += (_, _) => RenderRows();
         _characters.SelectedIndexChanged += (_, _) => RenderRows();
         _refresh.Click += async (_, _) => await RefreshAsync();
@@ -224,7 +234,13 @@ internal sealed class ItemStatusForm : Form
         _grid.Rows.Clear();
         if (snapshot is null) return;
         string term = _search.Text.Trim();
-        foreach (var row in snapshot.Items)
+        var rows = snapshot.Items;
+        if (_all.Checked)
+        {
+            rows = ItemStatusSnapshot.Combined(_characters.Items.Cast<SavedCharacter>().Select(x => x.Snapshot), snapshot);
+            _status.Text = (message == null ? "" : message + " · ") + "저장 시점이 다른 전체 캐릭터 합산 · 공용 창고는 선택 캐릭터 기준 1회 · — 미확인";
+        }
+        foreach (var row in rows)
         {
             if (!row.Name.Contains(term, StringComparison.CurrentCultureIgnoreCase)) continue;
             if (_materials.Checked && !row.Name.Contains("영혼석") && !row.Name.Contains("마력석")) continue;
