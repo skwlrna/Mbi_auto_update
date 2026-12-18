@@ -251,9 +251,9 @@ public sealed partial class MainForm
                 SetStatus("다중가공 완료", Green);
                 completed = true;
                 reachedTarget = true;
-                goto FinishBatch;
             }
-
+            else
+            {
             var windows = WindowTools.EnumerateVisibleWindows();
             if (windows.Count != 1)
                 throw new InvalidOperationException("마비노기 모바일 창을 하나만 열어 주세요.");
@@ -1166,6 +1166,7 @@ public sealed partial class MainForm
                 reachedTarget = true;
             }
 
+            }
         }
         catch (MultiAlteringBoundaryStopException) when (scheduledYield && !_stopAfterAlteringItem && scheduled is not null && batchStore is not null)
         {
@@ -1349,7 +1350,6 @@ public sealed partial class MainForm
             UpdateStats();
             RefreshProductionDashboard();
         }
-        FinishBatch:
         if (reachedTarget && tails.Count > 0 && splitOwner is not null)
         {
             if (_stopAfterAlteringItem || token.IsCancellationRequested || parentToken.IsCancellationRequested ||
