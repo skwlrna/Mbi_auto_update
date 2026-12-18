@@ -43,8 +43,15 @@ internal sealed record MultiAlteringMaterialHoldCheckpoint
     public int Rechecks { get; init; }
 }
 
+internal sealed record MixedRemainder(string Facility, string Recipe, int Quantity, int Yield, int Ordinal)
+{
+    internal AlteringPlan Restore() => new(Facility, Recipe, Quantity, Yield, false, Ordinal);
+}
+
 internal sealed record MultiAlteringBatch
 {
+    public MixedRemainder[] Remainders { get; init; } = [];
+    public int PriorOutput { get; init; }
     public int Version { get; init; } = 2;
     public MultiAlteringConsumptionTransaction? PreparedConsumption { get; init; }
     // Atomic before-input receipt intent. Any crash leaves RecoveryRequired.
@@ -75,6 +82,34 @@ internal sealed class MultiAlteringBatchStore : IDisposable
     private bool _failed;
     internal bool IsResuming { get; private set; }
     internal string BatchId => Batch.BatchId;
+    internal int PriorOutput => Batch.PriorOutput;
+
+    internal AlteringPlan[] RestoreRemainders(IReadOnlyList<AlteringPlan> plans)
+    {
+        if (Batch.PriorOutput < 0 || Batch.Remainders == null ||
+            (Batch.PriorOutput > 0 && Batch.Remainders.Length > 0))
+            throw new InvalidDataException("혼합 가공 저장 정보 오류");
+        var tails = Batch.Remainders.Select(x => x.Restore()).ToArray();
+        var seen = new HashSet<string>();
+        foreach (var tail in tails)
+        {
+            tail.Validate();
+            var parent = plans.SingleOrDefault(p => p.FacilityName == tail.FacilityName && p.OutputName == tail.OutputName);
+            if (parent == null || !seen.Add(tail.OutputName) || parent.ProducedPerWork is not (34 or 50) ||
+                tail.ProducedPerWork >= parent.ProducedPerWork || parent.TargetQuantity + tail.TargetQuantity > 1000000)
+                throw new InvalidDataException("혼합 가공 잔량과 원래 주문 불일치");
+        }
+        return tails;
+    }
+
+    internal void SaveMixedOrder(IReadOnlyList<AlteringPlan> tails, int prior)
+    {
+        if (tails.Count == 0 && prior == 0) return;
+        if (IsResuming || prior < 0 || (prior > 0 && tails.Count > 0))
+            throw new InvalidOperationException("혼합 가공 원본 변경 차단");
+        Commit(Batch with { PriorOutput = prior, Remainders = tails.Select(p =>
+            new MixedRemainder(p.FacilityName, p.DisplayName, p.TargetQuantity, p.ProducedPerWork, p.RecipeOrdinal)).ToArray() });
+    }
     internal bool HasUnresolvedInput => _failed ||
         (_batch is { } batch && (batch.PendingReceipt is not null ||
             batch.PreparedConsumption is not null || batch.Items.Any(item => item.PendingRegistration)));

@@ -12,7 +12,7 @@ public sealed partial class MainForm
     {
         _mode.Items.AddRange(new object[] { "낚시", "던전", "어비스", "페카 심층", "가공", "채집", "제작", "스케줄러" });
         _mode.SelectedIndex = 0;
-        _dungeonDestination.Items.AddRange(new object[] { "현재 위치" });
+        _dungeonDestination.Items.AddRange(new object[] { "현재 위치", "서리 계곡 1층", "서리 계곡 2층", "페론 고분 심층 1층", "페론 고분 심층 2층" });
         _dungeonDestination.SelectedIndex = 0;
         _abyssDungeon.Items.AddRange(new object[] { "허상의 정박지", "광기의 동굴", "흩어진 물길" });
         _abyssDungeon.SelectedIndex = 0;
@@ -401,7 +401,7 @@ public sealed partial class MainForm
             string mode = _owner._mode.SelectedItem?.ToString() ?? "";
             if (string.Equals(mode, "던전", StringComparison.Ordinal))
             {
-                ShowMenu(new[] { "현재 위치" }, SelectRegularDungeon, 933, 245);
+                ShowMenu(_owner._dungeonDestination.Items.Cast<string>().ToArray(), SelectRegularDungeon, 933, 245);
                 return;
             }
 

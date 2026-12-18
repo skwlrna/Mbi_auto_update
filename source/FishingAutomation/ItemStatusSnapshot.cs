@@ -12,6 +12,15 @@ internal sealed record ItemStatusRow(string Name, long? Bag, long? CharacterStor
 
 internal sealed record ItemStatusSnapshot(string Character, DateTimeOffset CheckedAt, ItemStatusRow[] Items)
 {
+    public string? StorageGroup { get; init; }
+    internal static string? GroupFor(CliIdentityContext identity)
+        => string.IsNullOrWhiteSpace(identity.AccountCode) || string.IsNullOrWhiteSpace(identity.RealmName)
+            ? null : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+                JsonSerializer.Serialize(new[] { identity.AccountCode, identity.RealmName }))));
+    internal bool SameGroup(ItemStatusSnapshot other) => ReferenceEquals(this, other) ||
+        (!string.IsNullOrEmpty(StorageGroup) && StorageGroup == other.StorageGroup);
+    internal bool Stale => DateTimeOffset.Now - CheckedAt > TimeSpan.FromHours(24);
+
     // Stored characters may share a warehouse. Only use the selected snapshot for shared counts.
     internal static ItemStatusRow[] Combined(IEnumerable<ItemStatusSnapshot> saved, ItemStatusSnapshot selected)
     {
@@ -24,7 +33,7 @@ internal sealed record ItemStatusSnapshot(string Character, DateTimeOffset Check
                 if (n.HasValue) result = checked((result ?? 0) + n.Value);
             return result;
         }
-        return saved.SelectMany(s => s.Items).GroupBy(r => r.Name)
+        return saved.Where(selected.SameGroup).SelectMany(s => s.Items).GroupBy(r => r.Name)
             .Select(g => new ItemStatusRow(g.Key, Sum(g.Select(r => r.Bag)),
                 Sum(g.Select(r => r.CharacterStorage)), shared.GetValueOrDefault(g.Key)))
             .Where(r => r.Bag.HasValue || r.CharacterStorage.HasValue || r.AccountStorage.HasValue)
@@ -80,5 +89,16 @@ internal sealed record ItemStatusSnapshot(string Character, DateTimeOffset Check
             ? new[] { "id", id }
             : new[] { "name", identity.CharacterName!, identity.RealmName ?? "", identity.AccountCode ?? "" };
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(parts))));
+    }
+}
+
+internal sealed record ProductionNeed(string Name, long PerWork, long Owned, long Required)
+{
+    internal long Missing => Math.Max(0, Required - Owned);
+    internal static ProductionNeed Calculate(string name, long perWork, long owned, int works)
+    {
+        if (string.IsNullOrWhiteSpace(name) || perWork <= 0 || owned < 0 || works < 1)
+            throw new InvalidDataException("재료 수량 정보가 불완전합니다.");
+        return new(name, perWork, owned, checked(perWork * works));
     }
 }

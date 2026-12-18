@@ -279,7 +279,7 @@ public sealed partial class MainForm : Form
         "제작" => "제작",
         _ => mode
     };
-    private string SelectedDungeonDestination => "현재 위치";
+    private string SelectedDungeonDestination => _dungeonDestination.SelectedItem?.ToString() ?? "현재 위치";
     private string _selectedPeacaRoute = "peaca_d1_1";
     private string SelectedPeacaDestination => _selectedPeacaRoute == "peaca_d2_1" ? "페카 심층 2-1" : "페카 심층 1-1";
     private string SelectedAbyssDungeon => _abyssDungeon.SelectedItem?.ToString() ?? "허상의 정박지";
@@ -474,6 +474,27 @@ public sealed partial class MainForm : Form
                 return;
             }
 
+            if (modeName == "던전" && SelectedDungeonDestination != "현재 위치")
+            {
+                string destination = SelectedDungeonDestination;
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                var reader = new OcrRecognizer();
+                var capture = new WindowCapture();
+                for (int i = 0; i < 2; i++)
+                {
+                    using var frame = capture.CaptureClient(window.Handle);
+                    var hit = await reader.FindTextAsync(frame, new Rectangle(Point.Empty, frame.Size),
+                        destination, 0, true, timeout.Token);
+                    if (!hit.Found || _cancelStart || destination != SelectedDungeonDestination)
+                    {
+                        SetStatus("게임에서 " + destination + " 선택 후 다시 시작하세요", Color.DarkOrange);
+                        return;
+                    }
+                    await Task.Delay(220, timeout.Token);
+                }
+                if (_cancelStart || MessageBox.Show(this, destination + "을 게임에서 선택했나요? 현재 선택된 던전을 반복합니다.",
+                    "던전 선택 확인", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            }
             var settings = LoadJson<AppSettings>(Path.Combine(baseDir, "config", "appsettings.json"));
             var targets = LoadJson<List<TargetDefinition>>(Path.Combine(baseDir, "config", "targets.json"));
             var scenario = LoadJson<ScenarioDefinition>(Path.Combine(baseDir, "config", "scenario.json"));
