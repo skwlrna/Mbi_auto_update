@@ -105,6 +105,16 @@ public sealed partial class MainForm : Form
         LoadAutoStopSettings();
 
         Text = "Mabi_Auto";
+        using (var iconStream = typeof(MainForm).Assembly.GetManifestResourceStream("MabiAuto.AppIcon.ico"))
+        {
+            if (iconStream is not null)
+            {
+                using var sourceIcon = new Icon(iconStream);
+                var windowIcon = (Icon)sourceIcon.Clone();
+                Icon = windowIcon;
+                Disposed += (_, _) => windowIcon.Dispose();
+            }
+        }
         var area = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1448, 1086);
         // The reference uses a wider dashboard than the old 1448:1086 design.
         // Preserve responsive per-axis scaling in ReferenceDashboard for smaller monitors.
