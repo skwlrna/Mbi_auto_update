@@ -198,6 +198,34 @@ namespace DungeonVisionBot
     Check(!AbyssRewardVisualPolicy.TryDetectDungeon(dungeonResult, out _, out _),
      "single dungeon button fails reward proof");
    }
+   // Synthetic geometry from the 2026-12-19 actual-screen incident.
+   using (var wide = new Bitmap(800, 1000))
+   {
+    using var g = Graphics.FromImage(wide);
+    using var bg = new SolidBrush(Color.FromArgb(20, 21, 35));
+    using var green = new SolidBrush(Color.FromArgb(10, 179, 112));
+    g.Clear(bg.Color);
+    g.FillRectangle(Brushes.Goldenrod, 350, 105, 100, 100);
+    g.FillRectangle(green, 181, 922, 138, 56);
+    g.FillRectangle(green, 331, 922, 288, 56);
+    g.FillRectangle(Brushes.White, 230, 944, 40, 7);
+    g.FillRectangle(Brushes.White, 440, 944, 70, 7);
+    Check(AbyssRewardVisualPolicy.TryDetectDungeon(wide, out var area, out var proof)
+     && area.Contains(475, 950) && area.Contains(399, 950) && area.Contains(545, 950)
+     && !area.Contains(250, 950) && !area.Contains(324, 950)
+     && proof.Contains("layout=two-button-wide-retry"), "wide retry accepted, exit and gap excluded");
+    Check(!AbyssRewardVisualPolicy.TryDetect(wide, out _, out _), "Abyss retains three-button result policy");
+    g.FillRectangle(green, 430, 938, 88, 25);
+    Check(!AbyssRewardVisualPolicy.TryDetectDungeon(wide, out _, out _), "wide green region without retry label rejected");
+    g.FillRectangle(Brushes.White, 440, 944, 70, 7);
+    g.FillRectangle(Brushes.White, 370, 944, 45, 7);
+    Check(!AbyssRewardVisualPolicy.TryDetectDungeon(wide, out _, out _), "merged old controls with old label rejected");
+    g.FillRectangle(green, 350, 938, 70, 25);
+    g.FillRectangle(bg, 350, 105, 100, 100);
+    Check(!AbyssRewardVisualPolicy.TryDetectDungeon(wide, out _, out _), "wide buttons without chest rejected");
+    g.Clear(bg.Color);
+    Check(!AbyssRewardVisualPolicy.TryDetectDungeon(wide, out _, out _), "world HUD is not a dungeon result");
+   }
    if(args.Contains("--visual-confirmed-only")) return;
    if(args.Contains("--clear-only")) return;
    Check(!AbyssOutsidePolicy.CanAccept(false,4,false,false),"outside HUD cannot count without explicit exit");
