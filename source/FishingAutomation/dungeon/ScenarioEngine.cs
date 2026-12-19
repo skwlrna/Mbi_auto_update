@@ -421,6 +421,12 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
                 return false;
             }
 
+            if (AbyssRewardVisualPolicy.TryDetectDungeon(beforeEscape, out _, out var resultProof))
+            {
+                Log?.Invoke($"[던전 자동복구] 결과 화면 확인 · 다시 하기 위치 미확인 -> ESC 생략: {resultProof}");
+                return false;
+            }
+
             // Unknown screen only: one ESC is the last resort for this recovery attempt.
             Log?.Invoke("[던전 자동복구] 현재 화면 8초간 미확인 -> 최후 수단 ESC 1회 입력 후 재판별");
             _input.TapScanCode(0x01);
@@ -1150,7 +1156,7 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
                         if (!AbyssRewardVisualPolicy.TryDetectDungeon(frame, out var retryArea, out var initialProof) ||
                             !retryArea.Contains(found.Center))
                         {
-                            Log?.Invoke($"[던전 결과] 결과 화면 또는 가운데 버튼 미확인: {initialProof}");
+                            Log?.Invoke($"[던전 결과] 결과 화면 또는 다시 하기 버튼 미확인: {initialProof}");
                             await Task.Delay(_settings.PollIntervalMs, ct);
                             continue;
                         }

@@ -43,3 +43,10 @@ class DungeonRetryRegression(unittest.TestCase):
         for target in ("enter_bottom", "selected_ocr_strict", "challenge_confirm_strict"):
             self.assertIn(f'DetectAsync("{target}", frame, ct)', observer)
         self.assertNotIn("_input.", observer)
+
+    def test_verified_reward_never_escapes_on_unconfirmed_retry(self):
+        recovery = ENGINE.split("private async Task<bool> TrySmartRecoveryAsync", 1)[1]
+        recovery = recovery.split("private async Task<bool> TryAbyssInternalRecoveryAsync", 1)[0]
+        self.assertLess(recovery.index("AbyssRewardVisualPolicy.TryDetectDungeon(beforeEscape"),
+                        recovery.index("_input.TapScanCode(0x01)"))
+        self.assertIn("결과 화면 확인 · 다시 하기 위치 미확인 -> ESC 생략", recovery)

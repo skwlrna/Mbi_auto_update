@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "version": "V3.3.70",
+  "purpose": "dungeon_wide_retry_result",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "수정하고 배포해",
+  "scope": "일반·심층 던전 결과 화면 2버튼 구조 인식, 다시하기 검증 및 자동복구 ESC 보호",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true
+}
