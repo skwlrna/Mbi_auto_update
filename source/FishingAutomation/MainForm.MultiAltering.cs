@@ -1079,11 +1079,12 @@ public sealed partial class MainForm
                             throw;
                         alteringWorkFence.ConfirmBatchReturn(workTicket, registered, false);
                         laneState.NoteRegistration(plan, FacilityLaneOwner.Main, registered);
-                        Ui(() => _log.Write("[다중가공] 시설 진입 실패 · 가공 등록 미확정과 분리 · 자동 재실행 없이 정지"));
+                        Ui(() => _log.Write($"[다중가공] {plan.DisplayName} 시설 진입 실패 · 확정 등록 {registered}회 · 자동 재실행 금지"));
                         throw;
                     }
                     catch (Exception)
                     {
+                        Ui(() => _log.Write($"[다중가공] {plan.FacilityName} · {plan.DisplayName} · 제법 {plan.RecipeOrdinal}번 · {plan.ProducedPerWork}개/회 · 등록 결과 미확정 · 재입력 차단"));
                         alteringWorkFence.MarkUncertain(workTicket, "alter_batch_unconfirmed");
                         facilityBottlenecks?.NoteUncertainBatch(plan.FacilityName);
                         managerState.RecordUncertainAction(LifeSkillStage.Altering, "alter_batch");

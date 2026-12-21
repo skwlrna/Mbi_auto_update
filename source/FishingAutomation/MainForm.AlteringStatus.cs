@@ -33,7 +33,7 @@ public sealed partial class MainForm
                 key, plan.DisplayName, 0, plan.TargetQuantity, null, now);
             _multiTelegramItems[key] = new(
                 plan.FacilityName, plan.DisplayName, 0, plan.TargetQuantity,
-                0, plan.RequiredWorks, "준비", null);
+                0, plan.RequiredWorks, "준비", null, plan.RecipeOrdinal, plan.ProducedPerWork);
         }
     }
 
@@ -86,7 +86,7 @@ public sealed partial class MainForm
                 progress.MaterialState,
                 progress.TotalRemainingSeconds ??
                     progress.BatchRemainingSeconds ??
-                    progress.NextCompletionSeconds);
+                progress.NextCompletionSeconds, plan.RecipeOrdinal, plan.ProducedPerWork);
     }
 
     private void SeedMultiAlteringTelegramItem(AlteringPlan plan,
@@ -118,12 +118,16 @@ public sealed partial class MainForm
         if (!_multiAlteringRunning)
             return null;
 
+        var now = DateTimeOffset.Now;
         var items = _alteringStatusOrder
             .Where(_multiTelegramItems.ContainsKey)
-            .Select(key => _multiTelegramItems[key])
+            .Select(key => _multiTelegramItems[key] with
+            {
+                EstimatedRemainingSeconds = _alteringStatusItems[key].RemainingNow(now)
+            })
             .ToArray();
         return new MultiAlteringTelegramSnapshot(
-            items, _multiTelegramLastAction, _multiTelegramLastActionAt);
+            items, _multiTelegramLastAction, _multiTelegramLastActionAt, now);
     }
 
     private async Task<string> GetMultiAlteringTelegramDetailsAsync()

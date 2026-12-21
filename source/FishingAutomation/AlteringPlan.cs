@@ -1406,10 +1406,20 @@ internal sealed class AlteringAutomation
             (!_estimatedWorkSeconds.HasValue || batchRemaining > _estimatedWorkSeconds.Value))
             _estimatedWorkSeconds = batchRemaining;
 
+        // Waiting tickets occupy slots but do not process in parallel. Include
+        // their waves before estimating remaining, not-yet-registered work.
+        int running = matchingInProgress.Length;
+        int waiting = matching.Count(x => !x.IsCompleted && x.State != "InProgress");
+        if (running > 0 && waiting > 0 && _estimatedWorkSeconds is > 0 && batchRemaining.HasValue)
+        {
+            long waves = (waiting + running - 1L) / running;
+            if (_estimatedWorkSeconds.Value <= (long.MaxValue - batchRemaining.Value) / waves)
+                batchRemaining += waves * _estimatedWorkSeconds.Value;
+        }
         long? totalRemaining = AlteringEtaEstimator.Estimate(
             plan.RequiredWorks,
             QueuedWorks,
-            matching.Length,
+            Math.Max(1, running),
             batchRemaining,
             _estimatedWorkSeconds);
 

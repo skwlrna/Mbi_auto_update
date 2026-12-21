@@ -7,12 +7,13 @@ internal sealed record MultiAlteringTelegramItem(
     string FacilityName, string DisplayName,
     long ConfirmedQuantity, int TargetQuantity,
     int RegisteredWorks, int RequiredWorks,
-    string MaterialState, long? EstimatedRemainingSeconds);
+    string MaterialState, long? EstimatedRemainingSeconds,
+    int RecipeOrdinal = 0, int ProducedPerWork = 0);
 
 internal sealed record MultiAlteringTelegramSnapshot(
     IReadOnlyList<MultiAlteringTelegramItem> Items,
     string LastAction,
-    DateTimeOffset LastActionAt);
+    DateTimeOffset LastActionAt, DateTimeOffset CapturedAt = default);
 
 internal static class MultiAlteringTelegramStatus
 {
@@ -26,6 +27,8 @@ internal static class MultiAlteringTelegramStatus
     {
         if (action.Contains("오류", StringComparison.Ordinal) ||
             action.Contains("정체", StringComparison.Ordinal)) return "오류 / 상태 재확인";
+        if (action.Contains("병렬 대기", StringComparison.Ordinal)) return "병렬 가공 대기";
+        if (action.Contains("시설 보류", StringComparison.Ordinal)) return "시설 보류";
         if (action.Contains("채집", StringComparison.Ordinal) ||
             action.Contains("재료 해결", StringComparison.Ordinal)) return "재료 준비 / 채집";
         if (action.Contains("수령", StringComparison.Ordinal) ||
@@ -55,13 +58,29 @@ internal static class MultiAlteringTelegramStatus
             $"동작 갱신: {(snapshot.LastActionAt == default ? "기록 없음" : snapshot.LastActionAt.ToLocalTime().ToString("HH:mm:ss"))}",
             $"목표 달성: {plans.Sum(x => x.ConfirmedQuantity):N0}/{plans.Sum(x => (long)x.TargetQuantity):N0}개 (수령 확인 기준)"
         };
+        var unfinished = plans.Where(p => p.ConfirmedQuantity < p.TargetQuantity).ToArray();
+        if (unfinished.Length > 0)
+        {
+            // Concurrent facilities overlap, jobs within each facility run in order.
+            decimal longest = unfinished.GroupBy(p => p.FacilityName)
+                .Max(group => group.Sum(p => (decimal)p.EstimatedRemainingSeconds.GetValueOrDefault()));
+            var origin = snapshot.CapturedAt == default ? checkedAt : snapshot.CapturedAt;
+            lines.Add(unfinished.All(p => p.EstimatedRemainingSeconds is > 0) &&
+                      longest < (decimal)(DateTimeOffset.MaxValue - origin).TotalSeconds - 86400
+                ? $"전체 예상 종료: {origin.AddSeconds((double)longest).ToLocalTime():MM/dd HH:mm} · 시설별 병렬 가공 기준"
+                : "전체 예상 종료: 계산 중 · 일부 품목 시간 미확정");
+        }
         foreach (var item in plans)
         {
             bool finished = item.ConfirmedQuantity >= item.TargetQuantity;
             lines.Add(
                 $"• {item.DisplayName}: {item.ConfirmedQuantity:N0}/{item.TargetQuantity:N0}개" +
                 $" · 등록 {item.RegisteredWorks}/{item.RequiredWorks}회" +
+                (item.ProducedPerWork > 0
+                    ? $" · 등록 누계 {(long)item.RegisteredWorks * item.ProducedPerWork:N0}개" : "") +
                 $" · 남은시간(추정) {AlteringStatusFormatter.FormatRemaining(item.EstimatedRemainingSeconds, finished)}");
+            if (item.ProducedPerWork > 0)
+                lines.Add($"  선택 제법: {item.RecipeOrdinal}번 · 1회 {item.ProducedPerWork}개 · 미등록 {Math.Max(0, item.RequiredWorks - item.RegisteredWorks)}회");
             if (!string.IsNullOrWhiteSpace(item.MaterialState) &&
                 item.MaterialState != "대기")
                 lines.Add($"  재료/진행: {Short(item.MaterialState, 85)}");
@@ -70,7 +89,12 @@ internal static class MultiAlteringTelegramStatus
             // a 0/7 queue authorizes game input or a recipe is craftable.
             if (liveRecipes is not null)
             {
-                var matches = liveRecipes.Where(r =>
+                var named = liveRecipes.Where(r => r.DisplayName == item.DisplayName).ToArray();
+                var matches = item.RecipeOrdinal > 0
+                    ? named.Where((r, position) => position + 1 == item.RecipeOrdinal &&
+                        r.ProducedPerWork == item.ProducedPerWork &&
+                        AlteringFacilityResolver.Resolve(r) == item.FacilityName).ToArray()
+                    : liveRecipes.Where(r =>
                     string.Equals(r.DisplayName, item.DisplayName, StringComparison.Ordinal) &&
                     AlteringFacilityResolver.Resolve(r) == item.FacilityName).ToArray();
                 if (matches.Length == 1)
@@ -82,9 +106,12 @@ internal static class MultiAlteringTelegramStatus
                             ? $" · 부족 재료 항목 {recipe.MissingIngredients.Count}개"
                             : " · 부족 재료 미확인");
                     lines.Add($"  제법 CLI(조회 시점): {reason}");
+                    foreach (var ingredient in recipe.MissingIngredients.Take(4))
+                        lines.Add($"  {ingredient.DisplayName} 보유 {ingredient.Owned:N0} / 1회 필요 {ingredient.Required:N0}");
                 }
                 else if (matches.Length == 0)
-                    lines.Add("  제법 CLI(조회 시점): 선택 제법 미조회");
+                    lines.Add(named.Length > 0 ? "  제법 CLI(조회 시점): 순번·생산량·시설 불일치" :
+                        "  제법 CLI(조회 시점): 선택 제법 미조회");
                 else
                     lines.Add("  제법 CLI(조회 시점): 중복 이름 제법 · 순번 검증 필요");
             }

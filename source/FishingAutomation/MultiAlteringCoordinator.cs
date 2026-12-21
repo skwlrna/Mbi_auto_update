@@ -735,6 +735,9 @@ internal sealed class MultiAlteringCoordinator
                 _laneState is not null &&
                 _laneState.Snapshot(f).InitialObservedWorks > 0),
             StringComparer.Ordinal);
+        // Only the first verified seed may resume an unfinished initial fill.
+        var seedFill = new HashSet<string>(StringComparer.Ordinal);
+        var navigationFailures = new Dictionary<string, AlteringFacilityNavigationException>(StringComparer.Ordinal);
 
         (string Facility, string Display, int Ordinal) Key(AlteringPlan p)
             => (p.FacilityName, p.DisplayName, p.RecipeOrdinal);
@@ -857,6 +860,7 @@ internal sealed class MultiAlteringCoordinator
                     deferrals.Reset(facility);
                     continue;
                 }
+                if (navigationFailures.ContainsKey(facility)) continue;
                 var observed = works.Where(x => x.FacilityName == facility).ToArray();
                 Bottlenecks.ObserveWorks(facility, observed);
                 bool waitingForForeignBatch = waitingForDependency.TryGetValue(
@@ -1042,7 +1046,7 @@ internal sealed class MultiAlteringCoordinator
                 // Parent registration can wait for its dependency's existing
                 // work without blocking independent medicine/metal/wood lanes.
                 if (waitingForDependency.ContainsKey(facility) ||
-                    stalledFacilities.ContainsKey(facility))
+                    navigationFailures.ContainsKey(facility) || stalledFacilities.ContainsKey(facility))
                     continue;
 
                 if (held.TryGetValue(facility, out var waiting))
@@ -1128,8 +1132,9 @@ internal sealed class MultiAlteringCoordinator
                     facilityWorks.All(x => x.IsCompleted);
                 bool initialVacancy = startupVacancies.Contains(facility) &&
                     facilityWorks.Length is > 0 and < 7;
-
-                if (!laneReady && !initialVacancy)
+                bool resumeSeed = seedFill.Contains(facility) && facilityWorks.Length == 1 &&
+                    facilityWorks.All(x => !x.IsCompleted);
+                if (!laneReady && !initialVacancy && !resumeSeed)
                 {
                     deferrals.Reset(facility);
                     Bottlenecks.ClearQueueBlock(facility);
@@ -1212,7 +1217,9 @@ internal sealed class MultiAlteringCoordinator
                     Bottlenecks.ClearQueueBlock(facility);
                 }
 
-                if (initialVacancy)
+                if (resumeSeed)
+                    Log?.Invoke($"[다중가공] {facility} 첫 등록 확인 · 남은 {7 - facilityWorks.Length}칸 추가 등록 점검");
+                else if (initialVacancy)
                     Log?.Invoke($"[다중가공] {facility.Replace(" 시설", "")} " +
                         $"기존 작업 그대로 · 빈 {7 - facilityWorks.Length}칸에 새 F9 등록");
                 else if (facilityWorks.Length > 0)
@@ -1330,6 +1337,21 @@ internal sealed class MultiAlteringCoordinator
                     {
                         planCompleted = await runBatch(plan, 1, ct);
                     }
+                    catch (AlteringFacilityNavigationException navigation)
+                        when (_laneOwner == FacilityLaneOwner.Main && orderedFacilities.Length > 1 &&
+                              _laneState is not null && beforeCount == 0 && !ct.IsCancellationRequested)
+                    {
+                        // No replay or continued input after a queue mutation or an active child lease.
+                        var verified = await readWorks(ct);
+                        if (verified.Any(x => x.FacilityName == facility) ||
+                            _laneState.Snapshot(facility).IntermediateLease)
+                            throw;
+                        _laneState.AssertAccess(facility, _laneOwner);
+                        _laneState.InvalidateOnsite("시설 진입 실패 · 빈 대기열 재확인");
+                        navigationFailures[facility] = navigation;
+                        Log?.Invoke($"[다중가공][시설 보류] {facility} · {plan.DisplayName} 진입 실패 · {navigation.Message} · 재입력 없이 다른 시설 계속");
+                        break;
+                    }
                     catch (IntermediateFacilityBusyException dependencyBusy)
                     {
                         // The dependent scheduler yielded before owning or
@@ -1416,6 +1438,7 @@ internal sealed class MultiAlteringCoordinator
                             "재고/제법 재확인 전 등록 없음");
                         break;
                     }
+                    seedFill.Remove(facility);
                     acted = true;
 
                     if (planCompleted)
@@ -1489,13 +1512,13 @@ internal sealed class MultiAlteringCoordinator
                             break;
                         }
                     }
-                    // Only during the initial empty-lane pass, one completed
-                    // manager attempt per lane prevents a seven-slot wood/metal
-                    // batch from hiding an independent medicine recipe globally.
-                    // Existing slot-wise durable registration evidence still
-                    // determines what was actually registered.
                     if (initialVacantSeedPending.Remove(facility))
                     {
+                        if (!planCompleted && confirmedRegistration && beforeCount == 0 &&
+                            afterCount == 1 && !afterFacilityWorks[0].IsCompleted &&
+                            registrationAfter!.MainRegisteredWorks > registrationBefore!.MainRegisteredWorks &&
+                            plan.RequiredWorks > 1)
+                            seedFill.Add(facility);
                         Log?.Invoke($"[다중가공] 초기 독립 시설 분산 · {facility} 첫 처리 확인 · " +
                             "다른 빈 시설에 우선 처리권 양도 · 이후 7칸 묶음 정책 유지");
                         break;
@@ -1528,6 +1551,10 @@ internal sealed class MultiAlteringCoordinator
 
             // Never declare held plans complete or keep an all-stalled run alive.
             var remainingFacilities = orderedFacilities.Where(f => PendingCount(f) > 0).ToArray();
+            if (remainingFacilities.Length > 0 &&
+                remainingFacilities.All(f => navigationFailures.ContainsKey(f) || stalledFacilities.ContainsKey(f)) &&
+                remainingFacilities.Any(navigationFailures.ContainsKey))
+                throw navigationFailures[remainingFacilities.First(navigationFailures.ContainsKey)];
             if (remainingFacilities.Length > 0 &&
                 remainingFacilities.All(stalledFacilities.ContainsKey))
                 throw stalledFacilities[remainingFacilities[0]];
