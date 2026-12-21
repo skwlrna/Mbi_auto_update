@@ -1007,11 +1007,17 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
             ct.ThrowIfCancellationRequested();
             using var frame = await CaptureGameWindowAsync(ct);
             var hit = await _detector.DetectAsync(label, frame, ct);
-            if (hit.Found)
+            string detectorId = label;
+            if (!hit.Found && !upper)
+            {
+                detectorId = step.Target;
+                hit = await _detector.DetectAsync(detectorId, frame, ct);
+            }
+            if (hit.Found && hit.Center.Y is >= 505 and <= 963)
             {
                 await Task.Delay(220, ct);
                 using var next = await CaptureGameWindowAsync(ct);
-                var verified = await _detector.DetectAsync(label, next, ct);
+                var verified = await _detector.DetectAsync(detectorId, next, ct);
                 if (verified.Found && Math.Abs(hit.Center.Y - verified.Center.Y) <= 6 &&
                     Math.Abs(hit.Center.X - verified.Center.X) <= 12 &&
                     NativeMethods.GetForegroundWindow() == _hwnd)
