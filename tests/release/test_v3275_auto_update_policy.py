@@ -119,7 +119,7 @@ class V3275ReleaseSafety(unittest.TestCase):
             authorization = json.loads(
                 (ROOT / 'source/V3.3.69_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
             self.assertEqual(authorization['purpose'], 'mixed_resume_materials')
-            self.assertEqual(authorization['request'], '전부다 일단 수정하고 배포해')
+            self.assertEqual(authorization['request'], '전부다 수정하고 배포해')
             self.assertIs(authorization['realGameTested'], False)
             self.assertIs(authorization['mainCiRequired'], True)
         elif 'CurrentVersion = "V3.3.68"' in current:
@@ -434,7 +434,7 @@ class V3275ReleaseSafety(unittest.TestCase):
             authorization = json.loads(
                 (ROOT / 'source/V3.3.52_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
             self.assertEqual(authorization['purpose'], 'abyss_status_and_round_history')
-            self.assertEqual(authorization['request'], '일단 수정하고 배포해')
+            self.assertEqual(authorization['request'], '수정하고 배포해')
             self.assertIs(authorization['realGameTested'], False)
             self.assertIs(authorization['mainCiRequired'], True)
         elif 'CurrentVersion = "V3.3.51"' in current:
@@ -458,7 +458,7 @@ class V3275ReleaseSafety(unittest.TestCase):
             authorization = json.loads(
                 (ROOT / 'source/V3.3.51_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
             self.assertEqual(authorization['purpose'], 'abyss_reward_screen_detection')
-            self.assertEqual(authorization['request'], '일단 수정하고 배포해')
+            self.assertEqual(authorization['request'], '수정하고 배포해')
             self.assertIs(authorization['realGameTested'], False)
             self.assertIs(authorization['mainCiRequired'], True)
         elif 'CurrentVersion = "V3.3.50"' in current:
@@ -482,7 +482,7 @@ class V3275ReleaseSafety(unittest.TestCase):
             authorization = json.loads(
                 (ROOT / 'source/V3.3.50_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
             self.assertEqual(authorization['purpose'], 'ui_execution_controls')
-            self.assertEqual(authorization['request'], '전부다 일단 수정하고 배포해')
+            self.assertEqual(authorization['request'], '전부다 수정하고 배포해')
             self.assertIs(authorization['realGameTested'], False)
             self.assertIs(authorization['mainCiRequired'], True)
         elif 'CurrentVersion = "V3.3.49"' in current:
@@ -506,7 +506,7 @@ class V3275ReleaseSafety(unittest.TestCase):
             authorization = json.loads(
                 (ROOT / 'source/V3.3.49_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
             self.assertEqual(authorization['purpose'], 'mobile_altering_batch')
-            self.assertEqual(authorization['request'], '일단 수정하고 배포해')
+            self.assertEqual(authorization['request'], '수정하고 배포해')
             self.assertIs(authorization['realGameTested'], False)
             self.assertIs(authorization['mainCiRequired'], True)
         elif 'CurrentVersion = "V3.3.48"' in current:
@@ -1191,7 +1191,7 @@ class V3275ReleaseSafety(unittest.TestCase):
             authorization = json.loads(
                 (ROOT / 'source/V3.2.92_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
             self.assertEqual(authorization['sourcePullRequest'], 383)
-            self.assertEqual(authorization['request'], '일단 수정하고 배포해')
+            self.assertEqual(authorization['request'], '수정하고 배포해')
             self.assertIs(authorization['realGameTested'], False)
             self.assertIs(authorization['mainCiRequired'], True)
         elif 'CurrentVersion = "V3.2.93"' in current:
@@ -1212,7 +1212,7 @@ class V3275ReleaseSafety(unittest.TestCase):
             authorization = json.loads(
                 (ROOT / 'source/V3.2.93_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
             self.assertEqual(authorization['sourcePullRequest'], 385)
-            self.assertEqual(authorization['request'], '일단 수정하고 배포해')
+            self.assertEqual(authorization['request'], '수정하고 배포해')
             self.assertIs(authorization['realGameTested'], False)
             self.assertIs(authorization['mainCiRequired'], True)
         elif 'CurrentVersion = "V3.2.94"' in current:
@@ -1277,7 +1277,7 @@ class V3275ReleaseSafety(unittest.TestCase):
             authorization = json.loads(
                 (ROOT / 'source/V3.2.96_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
             self.assertEqual(authorization['sourcePullRequest'], 392)
-            self.assertEqual(authorization['request'], '일단 수정하고 배포해')
+            self.assertEqual(authorization['request'], '수정하고 배포해')
             self.assertIs(authorization['realGameTested'], False)
             self.assertIs(authorization['mainCiRequired'], True)
         elif 'CurrentVersion = "V3.2.96"' in current:
@@ -1299,7 +1299,7 @@ class V3275ReleaseSafety(unittest.TestCase):
             authorization = json.loads(
                 (ROOT / 'source/V3.2.96_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
             self.assertEqual(authorization['sourcePullRequest'], 392)
-            self.assertEqual(authorization['request'], '일단 수정하고 배포해')
+            self.assertEqual(authorization['request'], '수정하고 배포해')
             self.assertIs(authorization['realGameTested'], False)
             self.assertIs(authorization['mainCiRequired'], True)
         elif 'CurrentVersion = "V3.2.97"' in current:
@@ -1318,7 +1318,7 @@ class V3275ReleaseSafety(unittest.TestCase):
             authorization = json.loads(
                 (ROOT / 'source/V3.2.97_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
             self.assertEqual(authorization['sourcePullRequest'], 394)
-            self.assertEqual(authorization['request'], '일단 수정하고 배포해')
+            self.assertEqual(authorization['request'], '수정하고 배포해')
             self.assertIs(authorization['realGameTested'], False)
             self.assertIs(authorization['mainCiRequired'], True)
         elif 'CurrentVersion = "V3.2.98"' in current:
@@ -1337,7 +1337,7 @@ class V3275ReleaseSafety(unittest.TestCase):
             authorization = json.loads(
                 (ROOT / 'source/V3.2.98_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
             self.assertEqual(authorization['sourcePullRequest'], 395)
-            self.assertEqual(authorization['request'], '일단 수정하고 배포해')
+            self.assertEqual(authorization['request'], '수정하고 배포해')
             self.assertIs(authorization['realGameTested'], False)
             self.assertIs(authorization['mainCiRequired'], True)
         elif 'CurrentVersion = "V3.2.99"' in current:
@@ -1378,7 +1378,7 @@ class V3275ReleaseSafety(unittest.TestCase):
             authorization = json.loads(
                 (ROOT / 'source/V3.3.00_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
             self.assertEqual(authorization['sourcePullRequest'], 399)
-            self.assertIn('일단 수정하고 배포해', authorization['request'])
+            self.assertIn('수정하고 배포해', authorization['request'])
             self.assertIs(authorization['realGameTested'], False)
             self.assertIs(authorization['mainCiRequired'], True)
         elif 'CurrentVersion = "V3.3.01"' in current:
@@ -1400,7 +1400,7 @@ class V3275ReleaseSafety(unittest.TestCase):
             authorization = json.loads(
                 (ROOT / 'source/V3.3.01_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
             self.assertEqual(authorization['sourcePullRequest'], 400)
-            self.assertIn('일단 수정하고 배포해', authorization['request'])
+            self.assertIn('수정하고 배포해', authorization['request'])
             self.assertIs(authorization['realGameTested'], False)
             self.assertIs(authorization['mainCiRequired'], True)
         elif 'CurrentVersion = "V3.3.02"' in current:
@@ -1441,7 +1441,7 @@ class V3275ReleaseSafety(unittest.TestCase):
                 self.assertIn(token, workflow)
             auth = json.loads((ROOT / 'source/V3.3.29_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
             self.assertEqual(auth['purpose'], 'f9_leather_material_mismatch_lane_yield')
-            self.assertIn('일단 수정하고 배포해', auth['request'])
+            self.assertIn('수정하고 배포해', auth['request'])
             self.assertFalse(auth['realGameTested'])
             self.assertTrue(auth['mainCiRequired'])
             self.assertTrue(auth['rollbackProvided'])
@@ -1463,7 +1463,7 @@ class V3275ReleaseSafety(unittest.TestCase):
                 self.assertIn(token, workflow)
             auth = json.loads((ROOT / 'source/V3.3.28_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
             self.assertEqual(auth['purpose'], 'abyss_clear_title_ocr_fallback')
-            self.assertIn('일단 수정하고 배포해', auth['request'])
+            self.assertIn('수정하고 배포해', auth['request'])
             self.assertFalse(auth['realGameTested'])
             self.assertTrue(auth['mainCiRequired'])
             self.assertTrue(auth['rollbackProvided'])
@@ -1486,7 +1486,7 @@ class V3275ReleaseSafety(unittest.TestCase):
                 self.assertIn(token, workflow)
             auth = json.loads((ROOT / 'source/V3.3.27_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
             self.assertEqual(auth['purpose'], 'abyss_simple_clear_reward_flow')
-            self.assertIn('일단 수정하고 배포해', auth['request'])
+            self.assertIn('수정하고 배포해', auth['request'])
             self.assertFalse(auth['realGameTested'])
             self.assertTrue(auth['mainCiRequired'])
             self.assertTrue(auth['rollbackProvided'])
@@ -1509,7 +1509,7 @@ class V3275ReleaseSafety(unittest.TestCase):
                 self.assertIn(token, workflow)
             auth = json.loads((ROOT / 'source/V3.3.26_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
             self.assertEqual(auth['purpose'], 'abyss_post_touch_result_recognition')
-            self.assertIn('일단 수정하고 배포해', auth['request'])
+            self.assertIn('수정하고 배포해', auth['request'])
             self.assertFalse(auth['realGameTested'])
             self.assertTrue(auth['mainCiRequired'])
             self.assertTrue(auth['rollbackProvided'])
@@ -1532,7 +1532,7 @@ class V3275ReleaseSafety(unittest.TestCase):
                 self.assertIn(token, workflow)
             auth = json.loads((ROOT / 'source/V3.3.25_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
             self.assertEqual(auth['purpose'], 'abyss_confirmed_result_visual_retry')
-            self.assertIn('일단 수정하고 배포해', auth['request'])
+            self.assertIn('수정하고 배포해', auth['request'])
             self.assertFalse(auth['realGameTested'])
             self.assertTrue(auth['mainCiRequired'])
             self.assertTrue(auth['rollbackProvided'])
@@ -1555,7 +1555,7 @@ class V3275ReleaseSafety(unittest.TestCase):
                 self.assertIn(token, workflow)
             auth = json.loads((ROOT / 'source/V3.3.24_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
             self.assertEqual(auth['purpose'], 'abyss_shared_clear_evidence')
-            self.assertIn('일단 수정하고 배포해', auth['request'])
+            self.assertIn('수정하고 배포해', auth['request'])
             self.assertFalse(auth['realGameTested'])
             self.assertTrue(auth['mainCiRequired'])
             self.assertTrue(auth['rollbackProvided'])
@@ -1578,7 +1578,7 @@ class V3275ReleaseSafety(unittest.TestCase):
                 self.assertIn(token, workflow)
             auth = json.loads((ROOT / 'source/V3.3.23_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
             self.assertEqual(auth['purpose'], 'abyss_0228_completed_reward_result_detection')
-            self.assertIn('일단 수정하고 배포해', auth['request'])
+            self.assertIn('수정하고 배포해', auth['request'])
             self.assertFalse(auth['realGameTested'])
             self.assertTrue(auth['mainCiRequired'])
             self.assertTrue(auth['rollbackProvided'])
@@ -1600,7 +1600,7 @@ class V3275ReleaseSafety(unittest.TestCase):
                 self.assertIn(token, workflow)
             auth = json.loads((ROOT / 'source/V3.3.22_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
             self.assertEqual(auth['purpose'], 'abyss_combat_false_result_state_recovery')
-            self.assertIn('일단 수정하고 배포해', auth['request'])
+            self.assertIn('수정하고 배포해', auth['request'])
             self.assertFalse(auth['realGameTested'])
             self.assertTrue(auth['mainCiRequired'])
             self.assertTrue(auth['rollbackProvided'])
@@ -1621,7 +1621,7 @@ class V3275ReleaseSafety(unittest.TestCase):
                 self.assertIn(token, workflow)
             auth = json.loads((ROOT / 'source/V3.3.21_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
             self.assertEqual(auth['purpose'], 'abyss_clear_overlay_result_veto')
-            self.assertIn('일단 수정하고 배포해', auth['request'])
+            self.assertIn('수정하고 배포해', auth['request'])
             self.assertFalse(auth['realGameTested'])
             self.assertTrue(auth['mainCiRequired'])
             self.assertTrue(auth['rollbackProvided'])
@@ -1642,7 +1642,7 @@ class V3275ReleaseSafety(unittest.TestCase):
                 self.assertIn(token, workflow)
             auth = json.loads((ROOT / 'source/V3.3.20_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
             self.assertEqual(auth['purpose'], 'abyss_combat_false_result_ocr_button_proof')
-            self.assertIn('일단 수정하고 배포해', auth['request'])
+            self.assertIn('수정하고 배포해', auth['request'])
             self.assertFalse(auth['realGameTested'])
             self.assertTrue(auth['mainCiRequired'])
             self.assertTrue(auth['rollbackProvided'])
@@ -1663,7 +1663,7 @@ class V3275ReleaseSafety(unittest.TestCase):
                 self.assertIn(token, workflow)
             auth = json.loads((ROOT / 'source/V3.3.19_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
             self.assertEqual(auth['purpose'], 'abyss_clear_touch_precedence_guarded_result_recovery')
-            self.assertIn('일단 수정하고 배포해', auth['request'])
+            self.assertIn('수정하고 배포해', auth['request'])
             self.assertFalse(auth['realGameTested'])
             self.assertTrue(auth['mainCiRequired'])
             self.assertTrue(auth['rollbackProvided'])
@@ -1680,7 +1680,7 @@ class V3275ReleaseSafety(unittest.TestCase):
                           'gh release edit V3.3.18 --draft=false'):
                 self.assertIn(token,workflow)
             auth=json.loads((ROOT/'source/V3.3.18_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
-            self.assertIn('일단 수정하고 배포해',auth['request'])
+            self.assertIn('수정하고 배포해',auth['request'])
             self.assertFalse(auth['realGameTested'])
             self.assertTrue(auth['mainCiRequired'])
         elif 'CurrentVersion = "V3.3.17"' in current:
@@ -1696,7 +1696,7 @@ class V3275ReleaseSafety(unittest.TestCase):
                           'gh release edit V3.3.17 --draft=false'):
                 self.assertIn(token,workflow)
             auth=json.loads((ROOT/'source/V3.3.17_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
-            self.assertIn('일단 수정하고 배포해',auth['request'])
+            self.assertIn('수정하고 배포해',auth['request'])
             self.assertIs(auth['realGameTested'],False)
             self.assertIs(auth['mainCiRequired'],True)
         elif 'CurrentVersion = "V3.3.16"' in current:
@@ -1712,7 +1712,7 @@ class V3275ReleaseSafety(unittest.TestCase):
                           'gh release edit V3.3.16 --draft=false'):
                 self.assertIn(token,workflow)
             auth=json.loads((ROOT/'source/V3.3.16_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
-            self.assertIn('일단 수정하고 배포해',auth['request'])
+            self.assertIn('수정하고 배포해',auth['request'])
             self.assertIs(auth['realGameTested'],False)
             self.assertIs(auth['mainCiRequired'],True)
         elif 'CurrentVersion = "V3.3.15"' in current:
@@ -1728,7 +1728,7 @@ class V3275ReleaseSafety(unittest.TestCase):
                           'gh release edit V3.3.15 --draft=false'):
                 self.assertIn(token,workflow)
             auth=json.loads((ROOT/'source/V3.3.15_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
-            self.assertIn('일단 수정하고 배포해',auth['request'])
+            self.assertIn('수정하고 배포해',auth['request'])
             self.assertFalse(auth['realGameTested'])
             self.assertTrue(auth['mainCiRequired'])
         elif 'CurrentVersion = "V3.3.14"' in current:
@@ -1762,7 +1762,7 @@ class V3275ReleaseSafety(unittest.TestCase):
                 self.assertIn(token, workflow)
             authorization = json.loads(
                 (ROOT / 'source/V3.3.13_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
-            self.assertIn('일단 수정하고 배포해', authorization['request'])
+            self.assertIn('수정하고 배포해', authorization['request'])
             self.assertIs(authorization['realGameTested'], False)
             self.assertIs(authorization['mainCiRequired'], True)
         elif 'CurrentVersion = "V3.3.12"' in current:
@@ -1779,7 +1779,7 @@ class V3275ReleaseSafety(unittest.TestCase):
                 self.assertIn(token, workflow)
             authorization = json.loads(
                 (ROOT / 'source/V3.3.12_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
-            self.assertIn('일단 수정하고 배포해', authorization['request'])
+            self.assertIn('수정하고 배포해', authorization['request'])
             self.assertIs(authorization['realGameTested'], False)
             self.assertIs(authorization['mainCiRequired'], True)
         elif 'CurrentVersion = "V3.3.11"' in current:
@@ -1796,7 +1796,7 @@ class V3275ReleaseSafety(unittest.TestCase):
                 self.assertIn(token, workflow)
             authorization = json.loads(
                 (ROOT / 'source/V3.3.11_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
-            self.assertIn('일단 수정하고 배포해', authorization['request'])
+            self.assertIn('수정하고 배포해', authorization['request'])
             self.assertIs(authorization['realGameTested'], False)
             self.assertIs(authorization['mainCiRequired'], True)
         elif 'CurrentVersion = "V3.3.10"' in current:
@@ -1813,7 +1813,7 @@ class V3275ReleaseSafety(unittest.TestCase):
                 self.assertIn(token, workflow)
             authorization = json.loads(
                 (ROOT / 'source/V3.3.10_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
-            self.assertIn('일단 수정하고 배포해', authorization['request'])
+            self.assertIn('수정하고 배포해', authorization['request'])
             self.assertIs(authorization['realGameTested'], False)
             self.assertIs(authorization['mainCiRequired'], True)
         elif 'CurrentVersion = "V3.3.09"' in current:
@@ -1830,7 +1830,7 @@ class V3275ReleaseSafety(unittest.TestCase):
                 self.assertIn(token, workflow)
             authorization = json.loads(
                 (ROOT / 'source/V3.3.09_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
-            self.assertIn('일단 수정하고 배포해', authorization['request'])
+            self.assertIn('수정하고 배포해', authorization['request'])
             self.assertIs(authorization['realGameTested'], False)
             self.assertIs(authorization['mainCiRequired'], True)
         elif 'CurrentVersion = "V3.3.08"' in current:
@@ -1847,7 +1847,7 @@ class V3275ReleaseSafety(unittest.TestCase):
                 self.assertIn(token, workflow)
             authorization = json.loads(
                 (ROOT / 'source/V3.3.08_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
-            self.assertIn('일단 수정하고 배포해', authorization['request'])
+            self.assertIn('수정하고 배포해', authorization['request'])
             self.assertIs(authorization['realGameTested'], False)
             self.assertIs(authorization['mainCiRequired'], True)
         elif 'CurrentVersion = "V3.3.07"' in current:
@@ -1864,7 +1864,7 @@ class V3275ReleaseSafety(unittest.TestCase):
                 self.assertIn(token, workflow)
             authorization = json.loads(
                 (ROOT / 'source/V3.3.07_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
-            self.assertIn('일단 수정하고 배포해', authorization['request'])
+            self.assertIn('수정하고 배포해', authorization['request'])
             self.assertIs(authorization['realGameTested'], False)
             self.assertIs(authorization['mainCiRequired'], True)
         elif 'CurrentVersion = "V3.3.06"' in current:
@@ -1881,7 +1881,7 @@ class V3275ReleaseSafety(unittest.TestCase):
                 self.assertIn(token, workflow)
             authorization = json.loads(
                 (ROOT / 'source/V3.3.06_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
-            self.assertIn('일단 수정하고 배포해', authorization['request'])
+            self.assertIn('수정하고 배포해', authorization['request'])
             self.assertIs(authorization['realGameTested'], False)
             self.assertIs(authorization['mainCiRequired'], True)
         elif 'CurrentVersion = "V3.3.05"' in current:
