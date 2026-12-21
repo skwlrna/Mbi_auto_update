@@ -470,5 +470,83 @@
     "Text": "다시 시도하기",
     "MaxEditDistance": 2,
     "OcrRetryAt2x": true
+  },
+  {
+    "Id": "abyss_dungeon_undersea_temple",
+    "Kind": "ocr",
+    "Roi": {
+      "X": 176,
+      "Y": 503,
+      "Width": 256,
+      "Height": 440
+    },
+    "Text": "해저에 버려진 신전",
+    "MaxEditDistance": 0,
+    "OcrRetryAt2x": true
+  },
+  {
+    "Id": "abyss_dungeon_phantom_anchor",
+    "Kind": "ocr",
+    "Roi": {
+      "X": 176,
+      "Y": 503,
+      "Width": 256,
+      "Height": 440
+    },
+    "Text": "환영의 닻",
+    "MaxEditDistance": 0,
+    "OcrRetryAt2x": true
+  },
+  {
+    "Id": "abyss_dungeon_crimson_cradle",
+    "Kind": "ocr",
+    "Roi": {
+      "X": 176,
+      "Y": 503,
+      "Width": 256,
+      "Height": 440
+    },
+    "Text": "진홍의 요람",
+    "MaxEditDistance": 0,
+    "OcrRetryAt2x": true
+  },
+  {
+    "Id": "abyss_dungeon_hallucination_anchorage_label",
+    "Kind": "ocr",
+    "Roi": {
+      "X": 176,
+      "Y": 503,
+      "Width": 256,
+      "Height": 440
+    },
+    "Text": "허상의 정박지",
+    "MaxEditDistance": 0,
+    "OcrRetryAt2x": true
+  },
+  {
+    "Id": "abyss_dungeon_madness_cave_label",
+    "Kind": "ocr",
+    "Roi": {
+      "X": 176,
+      "Y": 503,
+      "Width": 256,
+      "Height": 440
+    },
+    "Text": "광기의 동굴",
+    "MaxEditDistance": 0,
+    "OcrRetryAt2x": true
+  },
+  {
+    "Id": "abyss_dungeon_scattered_waterway_label",
+    "Kind": "ocr",
+    "Roi": {
+      "X": 176,
+      "Y": 503,
+      "Width": 256,
+      "Height": 440
+    },
+    "Text": "흩어진 물길",
+    "MaxEditDistance": 0,
+    "OcrRetryAt2x": true
   }
 ]

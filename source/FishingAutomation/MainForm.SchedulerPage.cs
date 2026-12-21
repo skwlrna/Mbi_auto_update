@@ -312,7 +312,7 @@ public sealed partial class MainForm
             _abyssChoice.BackColor = PanelBg;
             _abyssChoice.ForeColor = TitleText;
             _abyssChoice.FlatStyle = FlatStyle.Flat;
-            _abyssChoice.Items.AddRange(new object[] { "허상의 정박지", "광기의 동굴", "흩어진 물길" });
+            _abyssChoice.Items.AddRange(new object[] { "허상의 정박지", "광기의 동굴", "흩어진 물길", "해저에 버려진 신전", "환영의 닻", "진홍의 요람" });
             _abyssChoice.SelectedIndex = Math.Max(0, owner._abyssDungeon.SelectedIndex);
             _abyssChoice.SelectedIndexChanged += (_, _) =>
             {

@@ -285,6 +285,9 @@ public sealed partial class MainForm : Form
     private string SelectedAbyssDungeon => _abyssDungeon.SelectedItem?.ToString() ?? "허상의 정박지";
     private string SelectedAbyssTargetId => SelectedAbyssDungeon switch
     {
+        "해저에 버려진 신전" => "abyss_dungeon_undersea_temple",
+        "환영의 닻" => "abyss_dungeon_phantom_anchor",
+        "진홍의 요람" => "abyss_dungeon_crimson_cradle",
         "광기의 동굴" => "abyss_dungeon_madness_cave",
         "흩어진 물길" => "abyss_dungeon_scattered_waterway",
         _ => "abyss_dungeon_hallucination_anchorage"
