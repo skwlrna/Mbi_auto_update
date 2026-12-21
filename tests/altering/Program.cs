@@ -2503,29 +2503,49 @@ Check(AlteringRecipeLayout.TryGetFixedCenter(riceLayoutPlan, out var riceCenter)
 var woodPlusLayoutPlan = new AlteringPlan("목재 가공 시설", "목재+", 1, 3, false)
     with { RecipeCount = 1 };
 Check(AlteringRecipeLayout.TryGetFixedCenter(woodPlusLayoutPlan, out var woodPlusCenter) &&
-      woodPlusCenter == new System.Drawing.Point(340, 412),
-    "wood on-site layout pins wood plus to row 1 column 2");
+      woodPlusCenter == new System.Drawing.Point(461, 412),
+    "wood on-site layout pins wood plus to row 1 column 3");
 var steelLayoutPlan = new AlteringPlan("금속 가공 시설", "강철괴", 1, 3, false)
     with { RecipeCount = 1 };
 Check(AlteringRecipeLayout.TryGetFixedCenter(steelLayoutPlan, out var steelCenter) &&
-      steelCenter == new System.Drawing.Point(461, 412),
-    "metal on-site layout pins steel ingot to row 1 column 3");
+      steelCenter == new System.Drawing.Point(582, 412),
+    "metal on-site layout pins steel ingot to row 1 column 4");
 var leatherPlusLayoutPlan = new AlteringPlan("가죽 가공 시설", "가죽+", 1, 3, false)
     with { RecipeCount = 1 };
 Check(AlteringRecipeLayout.TryGetFixedCenter(leatherPlusLayoutPlan, out var leatherPlusCenter) &&
-      leatherPlusCenter == new System.Drawing.Point(340, 412),
-    "leather on-site layout pins leather plus to row 1 column 2");
+      leatherPlusCenter == new System.Drawing.Point(461, 412),
+    "leather on-site layout pins leather plus to row 1 column 3");
 var clothPlusLayoutPlan = new AlteringPlan("옷감 가공 시설", "옷감+", 1, 3, false)
     with { RecipeCount = 1 };
 Check(AlteringRecipeLayout.TryGetFixedCenter(clothPlusLayoutPlan, out var clothPlusCenter) &&
-      clothPlusCenter == new System.Drawing.Point(461, 412),
-    "fabric on-site layout pins cloth plus to row 1 column 3");
+      clothPlusCenter == new System.Drawing.Point(219, 584),
+    "fabric on-site layout pins cloth plus to row 2 column 1");
+foreach (var (facilityGrid, nameGrid, yieldGrid, xGrid, yGrid, bottomGrid) in new[]
+{
+    ("금속", "강철괴", 50, 219, 584, false),
+    ("목재", "목재+", 50, 582, 412, false),
+    ("가죽", "가죽", 50, 340, 412, false),
+    ("옷감", "실크", 34, 582, 412, false),
+    ("옷감", "옷감+", 50, 340, 584, false),
+    ("옷감", "특급 옷감+", 3, 219, 896, true),
+    ("식재료", "헤이즐넛 오일", 3, 340, 724, true),
+    ("식재료", "요거트", 3, 340, 896, true)
+})
+{
+    var planGrid = new AlteringPlan(facilityGrid + " 가공 시설", nameGrid, 400, yieldGrid, false);
+    Check(AlteringRecipeLayout.UseBottomPage(planGrid) == bottomGrid &&
+        AlteringRecipeLayout.TryGetFixedCenter(planGrid, out var pointGrid) &&
+        pointGrid == new System.Drawing.Point(xGrid, yGrid), $"grid {nameGrid} x{yieldGrid}");
+}
+Check(AlteringRecipeLayout.TryGetFixedCenter(steelLayoutPlan with
+    { RecipeOrdinal = 2, RecipeCount = 2, ProducedPerWork = 50 }, out var steelBulkGrid) &&
+    steelBulkGrid == new System.Drawing.Point(219, 584), "steel second recipe 50");
 var duplicateWood1 = new AlteringPlan("목재 가공 시설", "최상급 목재", 1, 3, false, 1)
     with { RecipeCount = 2 };
 var duplicateWood2 = duplicateWood1 with { RecipeOrdinal = 2 };
 Check(AlteringRecipeLayout.TryGetFixedCenter(duplicateWood1, out var duplicateWoodCenter1) &&
       AlteringRecipeLayout.TryGetFixedCenter(duplicateWood2, out var duplicateWoodCenter2) &&
-      duplicateWoodCenter1 == new System.Drawing.Point(461, 584) &&
+      duplicateWoodCenter1 == new System.Drawing.Point(219, 756) &&
       duplicateWoodCenter2 == new System.Drawing.Point(340, 756),
     "duplicate fixed-grid recipes preserve recipe ordinal");
 Check(!AlteringRecipeLayout.IsFixedFacility("약품 가공 시설") &&

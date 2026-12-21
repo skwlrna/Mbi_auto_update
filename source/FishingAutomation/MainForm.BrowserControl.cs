@@ -299,7 +299,7 @@ public sealed partial class MainForm
     {
         if (AnyRunning || _activeMode is not null || _gatheringDiagnosticRunning)
             return "다른 작업 진행 중 · 어비스 시작 차단";
-        if (dungeon is not ("허상의 정박지" or "광기의 동굴" or "흩어진 물길"))
+        if (dungeon is not ("허상의 정박지" or "광기의 동굴" or "흩어진 물길" or "해저에 버려진 신전" or "환영의 닻" or "진홍의 요람"))
             return "지원하지 않는 던전입니다.";
         int index = _abyssDungeon.Items.IndexOf(dungeon);
         if (index < 0 || _referenceDashboard is null) return "던전 설정을 확인하세요.";

@@ -982,12 +982,79 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
             "45초 동안 현재 도전+입장하기 또는 선택됨->도전 상태를 안정적으로 확인하지 못했습니다.");
     }
 
+    private static readonly string[] SeasonThreeCards =
+    {
+        "abyss_dungeon_undersea_temple",
+        "abyss_dungeon_phantom_anchor",
+        "abyss_dungeon_crimson_cradle",
+    };
+
+    private static readonly string[] SeasonTwoCards =
+    {
+        "abyss_dungeon_hallucination_anchorage",
+        "abyss_dungeon_madness_cave",
+        "abyss_dungeon_scattered_waterway",
+    };
+
+    private async Task SelectSeasonCardAsync(ScenarioStep step, CancellationToken ct)
+    {
+        bool upper = SeasonThreeCards.Contains(step.Target);
+        string label = upper ? step.Target : step.Target + "_label";
+        var timer = Stopwatch.StartNew();
+        int moves = 0;
+        while (timer.Elapsed < TimeSpan.FromSeconds(step.TimeoutSeconds))
+        {
+            ct.ThrowIfCancellationRequested();
+            using var frame = await CaptureGameWindowAsync(ct);
+            var hit = await _detector.DetectAsync(label, frame, ct);
+            string detectorId = label;
+            if (!hit.Found && !upper)
+            {
+                detectorId = step.Target;
+                hit = await _detector.DetectAsync(detectorId, frame, ct);
+            }
+            if (hit.Found && hit.Center.Y is >= 505 and <= 963)
+            {
+                await Task.Delay(220, ct);
+                using var next = await CaptureGameWindowAsync(ct);
+                var verified = await _detector.DetectAsync(detectorId, next, ct);
+                if (verified.Found && Math.Abs(hit.Center.Y - verified.Center.Y) <= 6 &&
+                    Math.Abs(hit.Center.X - verified.Center.X) <= 12 &&
+                    NativeMethods.GetForegroundWindow() == _hwnd)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    _input.ClickClientPoint(_hwnd, verified.Center);
+                    Log?.Invoke($"[어비스] 던전명 재확인 후 선택 · {step.Target}");
+                    await Task.Delay(450, ct);
+                    return;
+                }
+            }
+            else if (moves < 2 && await VerifyAbyssSelectionScreenAsync(ct))
+            {
+                if (NativeMethods.GetForegroundWindow() != _hwnd)
+                    throw new InvalidOperationException("어비스 목록 이동 전 게임 포커스 해제");
+                Point top = new(420, 538), bottom = new(420, 917);
+                _input.DragClientPoint(_hwnd, upper ? top : bottom, upper ? bottom : top, 440, ct);
+                moves++;
+                await Task.Delay(700, ct);
+            }
+            await Task.Delay(300, ct);
+        }
+        throw new TimeoutException($"어비스 던전명 확인 실패 · {step.Target}");
+    }
+
     private async Task<bool> VerifyAbyssSelectionScreenAsync(CancellationToken ct)
     {
         var sw = Stopwatch.StartNew();
         int consecutive = 0;
         string[] ids =
         {
+            "abyss_dungeon_undersea_temple",
+            "abyss_dungeon_phantom_anchor",
+            "abyss_dungeon_crimson_cradle",
+            "abyss_dungeon_hallucination_anchorage_label",
+            "abyss_dungeon_madness_cave_label",
+            "abyss_dungeon_scattered_waterway_label",
             "abyss_dungeon_hallucination_anchorage",
             "abyss_dungeon_madness_cave",
             "abyss_dungeon_scattered_waterway"
@@ -1048,6 +1115,12 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
         if (IsAbyss && step.Target.Equals("abyss_icon", StringComparison.OrdinalIgnoreCase))
         {
             await ExecuteAbyssMenuIconStepAsync(step, ct);
+            return;
+        }
+
+        if (IsAbyss && (SeasonThreeCards.Contains(step.Target) || SeasonTwoCards.Contains(step.Target)))
+        {
+            await SelectSeasonCardAsync(step, ct);
             return;
         }
 

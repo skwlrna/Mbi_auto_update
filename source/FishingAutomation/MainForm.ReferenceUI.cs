@@ -14,7 +14,7 @@ public sealed partial class MainForm
         _mode.SelectedIndex = 0;
         _dungeonDestination.Items.AddRange(new object[] { "현재 위치", "서리 계곡 1층", "서리 계곡 2층", "페론 고분 심층 1층", "페론 고분 심층 2층" });
         _dungeonDestination.SelectedIndex = 0;
-        _abyssDungeon.Items.AddRange(new object[] { "허상의 정박지", "광기의 동굴", "흩어진 물길" });
+        _abyssDungeon.Items.AddRange(new object[] { "허상의 정박지", "광기의 동굴", "흩어진 물길", "해저에 버려진 신전", "환영의 닻", "진홍의 요람" });
         _abyssDungeon.SelectedIndex = 0;
         _fullView = new Panel { Dock = DockStyle.Fill, BackColor = WindowBg };
         _referenceDashboard = new ReferenceDashboard(this) { Dock = DockStyle.Fill };
@@ -277,7 +277,7 @@ public sealed partial class MainForm
                 using var status = new ItemStatusForm(owner._cli, () => !owner.AnyRunning && owner._activeMode is null);
                 status.ShowDialog(owner);
             }, "", "quiet"));
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < owner._abyssDungeon.Items.Count; i++)
             {
                 int index = i;
                 var card = AbyssCardBounds(i);
@@ -418,7 +418,7 @@ public sealed partial class MainForm
 
             if (string.Equals(mode, "어비스", StringComparison.Ordinal))
             {
-                ShowMenu(new[] { "허상의 정박지", "광기의 동굴", "흩어진 물길" }, SelectDungeon, 933, 245);
+                ShowMenu(new[] { "허상의 정박지", "광기의 동굴", "흩어진 물길", "해저에 버려진 신전", "환영의 닻", "진홍의 요람" }, SelectDungeon, 933, 245);
             }
         }
 
@@ -717,17 +717,16 @@ public sealed partial class MainForm
 
             if (ShouldShowAbyssDungeonPicker)
             {
-                Card(g, new(256, 662, AbyssCardBounds(_gallery.Count - 1).Right - 256 + 14, 221));
+                Card(g, new(256, 662, AbyssCardBounds(_gallery.Count - 1).Right - 256 + 14, 260));
                 TextAt(g, "어비스 목적지", new(279, 677, 400, 35), 21, true, TitleText);
-                string[] names = { "허상의 정박지", "광기의 동굴", "흩어진 물길" };
+                string[] names = { "허상의 정박지", "광기의 동굴", "흩어진 물길", "해저에 버려진 신전", "환영의 닻", "진홍의 요람" };
                 for (int i = 0; i < names.Length; i++)
                 {
                     var card = AbyssCardBounds(i);
                     Card(g, card, i == _owner._abyssDungeon.SelectedIndex);
-                    var preview = new RectangleF(card.X + 8, card.Y + 8, card.Width - 16, 60);
-                    if (_dungeonPreviews[i] is Image picture) g.DrawImage(picture, preview);
-                    else TextAt(g, "미리보기 없음", preview, 14, false, Muted, StringAlignment.Center);
-                    TextAt(g, names[i], new(preview.X, preview.Bottom + 2, preview.Width, 32),
+                    var preview = new RectangleF(card.X + 8, card.Y + 8, card.Width - 16, 16);
+                    TextAt(g, i < 3 ? "시즌 2" : "시즌 3", preview, 13, false, Muted, StringAlignment.Center);
+                    TextAt(g, names[i], new(preview.X, preview.Bottom, preview.Width, 26),
                         18, true, TitleText, StringAlignment.Center);
                 }
             }
@@ -742,7 +741,7 @@ public sealed partial class MainForm
             }
         }
 
-        private static RectangleF AbyssCardBounds(int index) => new(270 + index * 266, 718, 250, 152);
+        private static RectangleF AbyssCardBounds(int index) => new(270 + index % 3 * 266, 710 + (index < 3 ? 104 : 0), 250, 98);
 
         private void Metric(Graphics g, RectangleF bounds, string caption, string? value, string icon, Color accent)
         {

@@ -2003,7 +2003,7 @@ try
             "verified repeat detail uses fixed free-button shape without OCR");
         screen.GetField("_repeatOcrFreeRecipe", all)!.SetValue(probe, false);
         screen.GetField("_selectedFixedRecipeKey", all)!
-            .SetValue(probe, "목재 가공 시설\u001f목재+\u001f1");
+            .SetValue(probe, "목재 가공 시설\u001f목재+\u001f1\u001f3");
         Check(await ProbeAsync("IsRecipeDetailStructureAsync",
                   fixedFrame, CancellationToken.None) is bool firstFixedDetail && firstFixedDetail,
             "first fixed-card detail accepts confirmed free-button geometry without OCR");

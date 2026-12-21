@@ -4,6 +4,7 @@ Never launches WinForms, connects to the game, captures packets, installs assets
 executes a macro or fabricates dashboard values.
 """
 from pathlib import Path
+import json
 import re
 import unittest
 
@@ -113,7 +114,19 @@ class MobilayPresentationContract(unittest.TestCase):
             self.assertIn(f'_modeTabs.Add(AddButton("{title}",', self.shell)
         self.assertNotIn('_modeTabs.Add(AddButton("페카 심층",', self.shell)
         self.assertNotIn("페카 심층", self.grid)
-        self.assertIn('new[] { "허상의 정박지", "광기의 동굴", "흩어진 물길" }', self.shell)
+        self.assertIn('new[] { "허상의 정박지", "광기의 동굴", "흩어진 물길", "해저에 버려진 신전", "환영의 닻", "진홍의 요람" }', self.shell)
+
+    def test_season_three_destinations(self):
+        targets = json.loads((UI / "abyss/config/targets.json").read_text(encoding="utf-8-sig"))
+        by_id = {row["Id"]: row for row in targets}
+        scheduler = (UI / "MainForm.SchedulerPage.cs").read_text(encoding="utf-8-sig")
+        for name, key in (("해저에 버려진 신전", "undersea_temple"),
+                          ("환영의 닻", "phantom_anchor"), ("진홍의 요람", "crimson_cradle")):
+            target = "abyss_dungeon_" + key
+            self.assertIn(f'"{name}" => "{target}"', self.main)
+            self.assertIn(name, scheduler)
+            self.assertEqual(by_id[target]["Text"], name)
+            self.assertEqual(by_id[target]["MaxEditDistance"], 0)
 
     def test_error_logging_remains_available_after_ai_removal(self):
         self.assertIn("new RuntimeErrorUploader(_log, runtimeLogPath)", self.main)

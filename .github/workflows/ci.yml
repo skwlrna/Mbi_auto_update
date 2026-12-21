@@ -685,10 +685,16 @@ jobs:
           $fixedLayout = Get-Content source/FishingAutomation/AlteringRecipeLayout.cs -Raw
           foreach($point in @(
             '"물에 불린 쌀".*new\(340, 724\)',
-            '"목재\+".*new\(340, 412\)',
-            '"강철괴".*new\(461, 412\)',
-            '"가죽\+".*new\(340, 412\)',
-            '"옷감\+".*new\(461, 412\)'
+            '"목재\+", 1\).*new\(461, 412\)',
+            '"목재\+", 2\).*new\(582, 412\)',
+            '"강철괴", 1\).*new\(582, 412\)',
+            '"강철괴", 2\).*new\(219, 584\)',
+            '"가죽\+", 1\).*new\(461, 412\)',
+            '"가죽\+", 2\).*new\(582, 412\)',
+            '"옷감\+", 1\).*new\(219, 584\)',
+            '"옷감\+", 2\).*new\(340, 584\)',
+            '"실크", 1\).*new\(461, 412\)',
+            '"실크", 2\).*new\(582, 412\)'
           )){
             if($fixedLayout -notmatch $point){throw "user-confirmed processing fixed coordinate missing: $point"}
           }

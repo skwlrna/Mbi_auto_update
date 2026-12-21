@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "version": "V3.3.72",
+  "purpose": "season3_abyss_processing_grid",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "배포해",
+  "scope": "PR #499 시즌3 어비스 선택 및 가공 시설 5종 고정좌표와 스크롤 보정",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true
+}
