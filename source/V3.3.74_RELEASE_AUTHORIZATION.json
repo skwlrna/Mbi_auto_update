@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "version": "V3.3.74",
+  "purpose": "dungeon_entry_prompt",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "진행하고 배포해",
+  "scope": "일반·심층 던전 주간 입장 팝업 식별, 체크 보호 및 추가 입장 확인",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true
+}

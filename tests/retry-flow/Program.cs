@@ -105,6 +105,29 @@ namespace DungeonVisionBot
   static void Check(bool v,string s){if(!v)throw new Exception(s);Console.WriteLine("PASS "+s);}
   static async Task Main(string[] args)
   {
+   using(var popup74=new Bitmap(800,1000))
+   using(var paint74=Graphics.FromImage(popup74))
+   using(var panel74=new SolidBrush(Color.FromArgb(34,39,51)))
+   using(var button74=new SolidBrush(Color.FromArgb(12,179,118)))
+   using(var empty74=new SolidBrush(Color.FromArgb(47,56,70)))
+   {
+    paint74.Clear(Color.Black);
+    paint74.FillRectangle(button74,404,887,192,56);
+    paint74.FillRectangle(Brushes.White,470,908,58,14);
+    Check(!DungeonEntryPrompt.Visible(popup74),"V3374 entry button alone cannot trigger prompt");
+    paint74.FillRectangle(panel74,180,679,440,205);
+    paint74.FillRectangle(Brushes.White,300,712,200,16);
+    paint74.FillRectangle(Brushes.Gray,304,758,180,22);
+    paint74.FillRectangle(Brushes.White,280,906,38,15);
+    Check(!DungeonEntryPrompt.Visible(popup74),"V3374 missing weekly caption rejected");
+    paint74.FillRectangle(Brushes.Gray,336,848,150,10);
+    paint74.FillRectangle(empty74,305,842,20,20);
+    Check(DungeonEntryPrompt.Visible(popup74) && DungeonEntryPrompt.ClearlyEmpty(popup74),"V3374 empty weekly option");
+    paint74.FillRectangle(Brushes.Gray,311,851,8,4);
+    Check(!DungeonEntryPrompt.ClearlyEmpty(popup74),"V3374 dim check preserved");
+    paint74.FillRectangle(button74,305,842,20,20);
+    Check(!DungeonEntryPrompt.ClearlyEmpty(popup74),"V3374 active check preserved");
+   }
    using(var frame=new Bitmap(800,1000))
    {
     var reader=new ScenarioEngine();

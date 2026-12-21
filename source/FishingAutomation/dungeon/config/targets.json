@@ -486,5 +486,44 @@
     "Text": "회복 물약이 부족합니다",
     "MaxEditDistance": 3,
     "OcrRetryAt2x": true
+  },
+  {
+    "Id": "dungeon_prompt_title",
+    "Kind": "ocr",
+    "Roi": {
+      "X": 253,
+      "Y": 699,
+      "Width": 294,
+      "Height": 50
+    },
+    "Text": "던전에 입장하시겠습니까",
+    "MaxEditDistance": 1,
+    "OcrRetryAt2x": true
+  },
+  {
+    "Id": "dungeon_prompt_week",
+    "Kind": "ocr",
+    "Roi": {
+      "X": 330,
+      "Y": 833,
+      "Width": 184,
+      "Height": 39
+    },
+    "Text": "일주일 동안 보지 않기",
+    "MaxEditDistance": 0,
+    "OcrRetryAt2x": true
+  },
+  {
+    "Id": "dungeon_prompt_enter",
+    "Kind": "ocr",
+    "Roi": {
+      "X": 438,
+      "Y": 893,
+      "Width": 128,
+      "Height": 45
+    },
+    "Text": "입장하기",
+    "MaxEditDistance": 0,
+    "OcrRetryAt2x": true
   }
 ]

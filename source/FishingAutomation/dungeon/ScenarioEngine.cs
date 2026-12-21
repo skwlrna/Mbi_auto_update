@@ -1094,6 +1094,73 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
         return false;
     }
 
+    private bool _entryPromptSubmitted;
+
+    private async Task<bool> ConfirmEntryPromptAsync(Bitmap frame, CancellationToken ct)
+    {
+        if (IsAbyss || !DungeonEntryPrompt.Visible(frame)) return false;
+        if (_entryPromptSubmitted)
+            throw new InvalidOperationException("던전 입장 확인창이 남아 있어 중복 입력을 차단했습니다.");
+
+        async Task<bool> MatchesAsync(Bitmap picture)
+        {
+            if (!DungeonEntryPrompt.Visible(picture)) return false;
+            var title = await _detector.DetectAsync("dungeon_prompt_title", picture, ct);
+            if (!title.Found) return false;
+            var button = await _detector.DetectAsync("dungeon_prompt_enter", picture, ct);
+            return button.Found && new Rectangle(404, 885, 194, 60).Contains(button.Center) &&
+                FuzzyText.Normalize(button.ReadText ?? "") == FuzzyText.Normalize("입장하기");
+        }
+
+        if (!await MatchesAsync(frame)) return false;
+        await Task.Delay(180, ct);
+        using var stable = await CaptureGameWindowAsync(ct);
+        if (!await MatchesAsync(stable)) return false;
+
+        void ClickOnFreshPrompt(Point point, bool weekly)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (NativeMethods.GetForegroundWindow() != _hwnd)
+                throw new InvalidOperationException("던전 확인창 입력 전 게임 포커스가 변경됐습니다.");
+            if (!weekly) _entryPromptSubmitted = true;
+            _input.ClickClientPoint(_hwnd, point);
+        }
+
+        if (DungeonEntryPrompt.ClearlyEmpty(frame) && DungeonEntryPrompt.ClearlyEmpty(stable) &&
+            (await _detector.DetectAsync("dungeon_prompt_week", stable, ct)).Found)
+        {
+            using var before = await CaptureGameWindowAsync(ct);
+            if (!DungeonEntryPrompt.Visible(before)) return false;
+            if (DungeonEntryPrompt.ClearlyEmpty(before))
+            {
+                ClickOnFreshPrompt(DungeonEntryPrompt.Weekly, true);
+                await Task.Delay(300, ct);
+                using var updated = await CaptureGameWindowAsync(ct);
+                if (!await MatchesAsync(updated)) return false;
+                Log?.Invoke(DungeonEntryPrompt.ClearlyEmpty(updated)
+                    ? "[던전 입장] 주간 체크 변경 미확인 · 재클릭 생략"
+                    : "[던전 입장] 주간 체크 영역 변경 확인");
+            }
+        }
+
+        using var latest = await CaptureGameWindowAsync(ct);
+        if (!DungeonEntryPrompt.Visible(latest)) return false;
+        ClickOnFreshPrompt(DungeonEntryPrompt.Enter, false);
+        Log?.Invoke("[던전 입장] 던전 확인창 재검증 · 입장하기 1회 클릭");
+        for (int i = 0; i < 12; i++)
+        {
+            await Task.Delay(250, ct);
+            using var after = await CaptureGameWindowAsync(ct);
+            if (!DungeonEntryPrompt.Visible(after))
+            {
+                _entryPromptSubmitted = false;
+                Log?.Invoke("[던전 입장] 확인창 닫힘 확인");
+                return true;
+            }
+        }
+        throw new InvalidOperationException("던전 확인창 클릭 후 전환 미확인 · 재클릭 차단");
+    }
+
     private async Task ExecuteStepAsync(ScenarioStep step, CancellationToken ct)
     {
         DiagnosticSetStage(step.Target, step.Name);
@@ -1135,6 +1202,18 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
         // STABLE_CHALLENGE_GUARD_V2_CALL
         if (step.Target.Equals("enter_bottom", StringComparison.OrdinalIgnoreCase))
         {
+            if (!IsAbyss)
+            {
+                using var initialPrompt = await CaptureGameWindowAsync(ct);
+                if (DungeonEntryPrompt.Visible(initialPrompt))
+                {
+                    if (step.Type.Equals("wait", StringComparison.OrdinalIgnoreCase)) return;
+                    if (step.Type.Equals("wait_click", StringComparison.OrdinalIgnoreCase) &&
+                        await ConfirmEntryPromptAsync(initialPrompt, ct)) return;
+                    throw new InvalidOperationException("열려 있는 던전 입장 확인창을 검증하지 못했습니다.");
+                }
+                _entryPromptSubmitted = false;
+            }
             await VerifyChallengeBeforeEntryAsync(ct);
         }
 
@@ -1151,6 +1230,18 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
         {
             ct.ThrowIfCancellationRequested();
             using var frame = await CaptureGameWindowAsync(ct);
+
+            if (!IsAbyss && step.Target.Equals("touch_result", StringComparison.OrdinalIgnoreCase) &&
+                sw.Elapsed < TimeSpan.FromSeconds(15) && DungeonEntryPrompt.Visible(frame))
+            {
+                if (!await ConfirmEntryPromptAsync(frame, ct))
+                {
+                    if (sw.Elapsed >= TimeSpan.FromSeconds(12))
+                        throw new InvalidOperationException("던전 입장 팝업 문구 확인 실패 · 추가 입력 차단");
+                    await Task.Delay(220, ct);
+                }
+                continue;
+            }
 
             // Abyss clear screen must win over the global scene-skip monitor.
             // v67: image-only multi-scale confirmation. Rank S/OCR are not used; transition is separately verified.
