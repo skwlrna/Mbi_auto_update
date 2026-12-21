@@ -1560,7 +1560,7 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueu
            previousKey is not null && string.Equals(previousKey, requestedKey, StringComparison.Ordinal);
 
     private static string RecipeCacheKey(AlteringPlan plan)
-        => $"{plan.FacilityName}\u001f{plan.DisplayName}\u001f{plan.RecipeOrdinal}";
+        => $"{plan.FacilityName}\u001f{plan.DisplayName}\u001f{plan.RecipeOrdinal}\u001f{plan.ProducedPerWork}";
 
     private async Task<bool> TryReuseOnsiteFacilityAsync(AlteringPlan plan, CancellationToken ct)
     {
@@ -1619,6 +1619,41 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueu
                 Fail(frame,
                     $"{plan.ScreenTitle} 설비로 이동 버튼이 남아 있어 원격 화면으로 판정했습니다. " +
                     "품목 고정좌표 입력 없이 정지합니다.");
+        }
+
+        if (plan.FacilityName is "옷감 가공 시설" or "식재료 가공 시설")
+        {
+            // The same pixel selects different cards at opposite ends of the list.
+            bool bottom = AlteringRecipeLayout.UseBottomPage(plan);
+            Point upper = new(220, 397), lower = new(220, 907);
+            bool settled = false;
+            for (int pass = 0; pass < 3; pass++)
+            {
+                await RequireManagedIdleAsync(plan, directive, "가공 목록 위치 맞춤", ct);
+                using var before = Capture(ct);
+                if (HasBottomConfirmationModal(before) ||
+                    await FindFacilityHeaderAsync(before, plan.ScreenTitle, ct) is null ||
+                    AlteringFacilityEntryPolicy.ShouldVetoRecipeMoveButton(
+                        directive, HasFacilityMoveButtonVisual(before)))
+                    Fail(before, "목록 이동 전 가공 시설 확인 실패");
+                _ui.DragFresh(bottom ? lower : upper, bottom ? upper : lower, 460, ct);
+                await Task.Delay(620, ct);
+                using var after = Capture(ct);
+                if (HasBottomConfirmationModal(after) ||
+                    await FindFacilityHeaderAsync(after, plan.ScreenTitle, ct) is null ||
+                    AlteringFacilityEntryPolicy.ShouldVetoRecipeMoveButton(
+                        directive, HasFacilityMoveButtonVisual(after)))
+                    Fail(after, "목록 이동 후 가공 시설 확인 실패");
+                if (ProductionUiRuntime.MeasureVisualChangeRatio(
+                        before, after, new Rectangle(162, 402, 476, 530)) < 0.025)
+                {
+                    settled = true;
+                    break;
+                }
+            }
+            if (!settled)
+                throw new InvalidOperationException("가공 목록 이동 중이라 고정좌표 선택을 중단합니다.");
+            Log?.Invoke($"[자동 가공] {plan.DisplayName} 목록 {(bottom ? "하단" : "상단")} 정렬");
         }
 
         _selectedFixedRecipeKey = RecipeCacheKey(plan);
