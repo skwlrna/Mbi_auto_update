@@ -734,6 +734,7 @@ internal sealed class MultiAlteringCoordinator
             orderedFacilities.Where(f => _fillInitialVacancies &&
                 _laneState is not null &&
                 _laneState.Snapshot(f).InitialObservedWorks > 0),
+            StringComparer.Ordinal);
         // Only the first verified seed may resume an unfinished initial fill.
         var seedFill = new HashSet<string>(StringComparer.Ordinal);
         var navigationFailures = new Dictionary<string, AlteringFacilityNavigationException>(StringComparer.Ordinal);
