@@ -808,7 +808,7 @@ internal sealed class InventoryBulkGatheringScreen : IGatheringScreen, IGatherin
         // Search the expanded actual list region; TWO independent exact OCR
         // + same-row icon + stable geometry confirmations still gate clicking.
         var listRoi = LifeSkillListLayout.VerifiedListSearchRoi;
-        int maxPages = LifeSkillListLayout.NeverScroll(source.Category) ? 1 : 9;
+        int maxPages = LifeSkillListLayout.SearchPageLimit(source.Category, source.TargetName);
 
         var firstPageSettle = System.Diagnostics.Stopwatch.StartNew();
         int page = 0;

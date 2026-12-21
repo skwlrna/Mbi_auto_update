@@ -43,6 +43,7 @@ internal static class LivingSkillGatheringCatalog
             ["최상급 통나무"] = Source("나무 베기", "어스름 나무"),
             ["최상급 통나무+"] = Source("나무 베기", "벼락 나무"),
             ["특급 통나무"] = Source("나무 베기", "흰 껍질 나무"),
+            ["특급 통나무+"] = Source("나무 베기", "비늘 나무"),
 
             // 광석 캐기
             ["철 광석"] = Source("광석 캐기", "철 광맥"),
@@ -53,6 +54,7 @@ internal static class LivingSkillGatheringCatalog
             ["은 광석"] = Source("광석 캐기", "은 광맥"),
             ["운철 광석"] = Source("광석 캐기", "운철 광맥"),
             ["백금 광석"] = Source("광석 캐기", "백금 광맥"),
+            ["흑철 광석"] = Source("광석 캐기", "흑철 광맥"),
 
             // 양털 깎기
             ["양털"] = Source("양털 깎기", "양"),
@@ -61,6 +63,7 @@ internal static class LivingSkillGatheringCatalog
             ["최상급 양털"] = Source("양털 깎기", "먹구름 양"),
             ["최상급 양털+"] = Source("양털 깎기", "구름털 양"),
             ["특급 양털"] = Source("양털 깎기", "복슬 양"),
+            ["특급 양털+"] = Source("양털 깎기", "노을 양"),
 
             // 추수
             ["밀"] = Source("추수", "밀"),

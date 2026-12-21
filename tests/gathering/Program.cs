@@ -4,6 +4,11 @@ try
 {
 int checks=0;
 void Check(bool ok,string label) { if(!ok) throw new Exception(label); checks++; Console.WriteLine("PASS " + label); }
+Check(LifeSkillListLayout.SearchPageLimit("양털 깎기", "노을 양") == 2 &&
+      LifeSkillListLayout.SearchPageLimit("양털 깎기", "복슬 양") == 1 &&
+      LifeSkillListLayout.SearchPageLimit("추수", "보리") == 1 &&
+      LifeSkillListLayout.SearchPageLimit("광석 캐기", "흑철 광맥") == 9,
+      "Season3 wool search preserves one-page defaults and ore scrolling");
 var log = new AppLog(Path.Combine(AppContext.BaseDirectory,"gathering-test.log"), 1000000);
 
 // A verified ESC->world empty-bottle HOLD releases only a proven idle

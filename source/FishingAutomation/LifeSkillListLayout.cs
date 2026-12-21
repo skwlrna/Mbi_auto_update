@@ -66,6 +66,11 @@ internal static class LifeSkillListLayout
         return true;
     }
 
+    // Only the new wool target may extend beyond the six known rows.
+    internal static int SearchPageLimit(string category, string targetName)
+        => (category, targetName) == ("양털 깎기", "노을 양") ? 2 :
+            NeverScroll(category) ? 1 : 9;
+
     internal static bool NeverScroll(string category)
         => category is "추수" or "양털 깎기";
 }
