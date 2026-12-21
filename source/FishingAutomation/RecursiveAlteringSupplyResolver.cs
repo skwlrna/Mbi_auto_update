@@ -532,14 +532,10 @@ internal sealed class RecursiveAlteringSupplyResolver : IAlteringSupplyResolver
             if (candidates.Length == 0)
                 throw new InvalidOperationException($"{itemName}은(는) 자동 채집 품목도 가공 가능한 중간 재료도 아닙니다.");
 
-            AlteringRecipe producer = SelectProducer(itemName, candidates);
+            AlteringRecipe producer = SelectProducer(itemName, candidates, quantity);
             if (itemName == "철괴" &&
                 producer.DisplayName == "철괴(철 광석)")
                 Log?.Invoke("[재료 해결] 철괴 생산 제법 고정 · 철괴(철 광석) 사용 · 철괴(광석) 제외");
-
-            int duplicateCount = recipes.Count(x => x.DisplayName == producer.DisplayName);
-            if (duplicateCount != 1)
-                throw new InvalidOperationException($"{producer.DisplayName} 동일 이름 제법이 여러 개라 자동 선택하지 않습니다.");
 
             string facility = ResolveFacility(producer, itemName);
             var subPlan = new AlteringPlan(
@@ -547,8 +543,10 @@ internal sealed class RecursiveAlteringSupplyResolver : IAlteringSupplyResolver
                 producer.DisplayName,
                 checked((int)quantity),
                 producer.ProducedPerWork,
-                false);
-
+                false, ProducerOrdinal(producer, candidates))
+            { RecipeCount = candidates.Count(x => x.DisplayName == producer.DisplayName) };
+            if (subPlan.RecipeCount > 1)
+                Log?.Invoke($"[재료 해결] {producer.DisplayName} 제법 {subPlan.RecipeOrdinal}/{subPlan.RecipeCount} · 1회 {producer.ProducedPerWork}개 · 가공 가능={producer.Alterable}");
             // Crafting's standalone intermediate path must drain its actual lane,
             // rather than recreate an unrelated food quest on queue_full.
             if (_dependencyScheduler is null && producer.Reason == "queue_full")
@@ -588,7 +586,7 @@ internal sealed class RecursiveAlteringSupplyResolver : IAlteringSupplyResolver
                         long received = Math.Max(0, await _altering.ItemCountAsync(itemName, ct) - beforeQueue);
                         if (received >= minimum) return;
                         recipes = await _altering.RecipesAsync(ct);
-                        producer = recipes.Single(x => x.DisplayName == subPlan.DisplayName);
+                        producer = RefreshProducer(subPlan, recipes);
                     }
                     long gained = Math.Max(0, await _altering.ItemCountAsync(itemName, ct) - beforeQueue);
                     quantity = Math.Max(0, quantity - gained);
@@ -624,8 +622,8 @@ internal sealed class RecursiveAlteringSupplyResolver : IAlteringSupplyResolver
                 }
 
                 recipes = await _altering.RecipesAsync(ct);
-                producer = recipes.SingleOrDefault(x => x.DisplayName == subPlan.DisplayName)
-                    ?? throw new InvalidOperationException($"{subPlan.DisplayName} 제법을 재확인하지 못했습니다.");
+                producer = RefreshProducer(subPlan, recipes);
+
                 if (!producer.Alterable)
                     throw new InvalidOperationException($"{subPlan.DisplayName} 하위 재료 확보 후에도 가공 불가 상태입니다.");
             }
@@ -761,7 +759,7 @@ internal sealed class RecursiveAlteringSupplyResolver : IAlteringSupplyResolver
                 if (candidates.Length == 0)
                     return; // Existing resolver gives the authoritative error later.
 
-                AlteringRecipe producer = SelectProducer(itemName, candidates);
+                AlteringRecipe producer = SelectProducer(itemName, candidates, shortage);
                 if (producer.MissingIngredients.Count == 0)
                     return;
 
@@ -774,7 +772,8 @@ internal sealed class RecursiveAlteringSupplyResolver : IAlteringSupplyResolver
                     producer.DisplayName,
                     checked((int)shortage),
                     producer.ProducedPerWork,
-                    false);
+                    false, ProducerOrdinal(producer, candidates))
+                { RecipeCount = candidates.Count(x => x.DisplayName == producer.DisplayName) };
 
                 foreach (var missing in producer.MissingIngredients)
                 {
@@ -825,15 +824,69 @@ internal sealed class RecursiveAlteringSupplyResolver : IAlteringSupplyResolver
         return merged.ToArray();
     }
 
-    private static AlteringRecipe SelectProducer(
+    internal static int ProducerOrdinal(AlteringRecipe selected, IReadOnlyList<AlteringRecipe> candidates)
+    {
+        int ordinal = 0;
+        foreach (var row in candidates)
+        {
+            if (row.DisplayName != selected.DisplayName) continue;
+            ordinal++;
+            if (ReferenceEquals(row, selected)) return ordinal;
+        }
+        throw new InvalidOperationException("선택한 가공 제법이 목록에서 사라졌습니다.");
+    }
+
+    internal static AlteringRecipe RefreshProducer(AlteringPlan plan, IReadOnlyList<AlteringRecipe> recipes)
+    {
+        var rows = recipes.Where(x => x.DisplayName == plan.DisplayName).ToArray();
+        var current = rows.ElementAtOrDefault(plan.RecipeOrdinal - 1);
+        if (rows.Length != plan.RecipeCount || current is null ||
+            current.ProducedPerWork != plan.ProducedPerWork ||
+            AlteringFacilityResolver.Resolve(current) != plan.FacilityName)
+            throw new InvalidOperationException($"{plan.DisplayName} 제법 목록 변경으로 등록을 중단합니다.");
+        return current;
+    }
+
+    internal static AlteringRecipe SelectProducer(
         string itemName,
-        IReadOnlyList<AlteringRecipe> candidates)
+        IReadOnlyList<AlteringRecipe> candidates, long quantity)
     {
         var exact = candidates.Where(x => x.DisplayName == itemName).ToArray();
         if (exact.Length == 1) return exact[0];
         if (exact.Length > 1)
-            throw new InvalidOperationException(
-                $"{itemName} 가공 제법이 여러 개라 자동 선택하지 않습니다.");
+        {
+            // Keep the original CLI order for screen selection. MissingIngredients is
+            // partial, so this is a lower bound, never an exact gathering cost.
+            var facility = ResolveFacility(exact[0], itemName);
+            if (exact.Any(x => ResolveFacility(x, itemName) != facility))
+                throw new InvalidOperationException($"{itemName} 동명 제법의 시설이 서로 다릅니다.");
+
+            decimal Shortfall(AlteringRecipe row)
+            {
+                if (row.Alterable) return 0;
+                long works = 1 + (quantity - 1) / row.ProducedPerWork;
+                return row.MissingIngredients.Sum(m =>
+                    Math.Max(0m, (decimal)m.Required * works - m.Owned));
+            }
+
+            var ranked = exact.Where(x => x.Alterable ||
+                    (x.Reason == "not_enough_ingredient" && x.MissingIngredients.Count > 0))
+                .OrderByDescending(x => x.Alterable)
+                .ThenBy(Shortfall)
+                .ThenByDescending(x => x.ProducedPerWork)
+                .ToArray();
+            if (ranked.Length == 0)
+                throw new InvalidOperationException($"{itemName} 동명 제법의 가공 조건을 확인할 수 없습니다.");
+            var best = ranked[0];
+            if (ranked.Skip(1).Any(x => x.Alterable == best.Alterable &&
+                x.ProducedPerWork == best.ProducedPerWork && Shortfall(x) == Shortfall(best) &&
+                (best.Alterable || !x.MissingIngredients.OrderBy(m => m.DisplayName, StringComparer.Ordinal)
+                    .SequenceEqual(best.MissingIngredients.OrderBy(m => m.DisplayName, StringComparer.Ordinal)))))
+                throw new InvalidOperationException($"{itemName} 동명 제법 선택 근거가 부족합니다.");
+            return best;
+        }
+
+
 
         // Explicit live-test rule: when the output "철괴" has both qualified
         // recipes, recursive production always uses 철괴(철 광석). The legacy

@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "version": "V3.3.71",
+  "purpose": "recursive_recipe_selection",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "일단 수정하고 배포해",
+  "scope": "동일 이름 중간 가공 제법 선택 및 순번 재검증",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true
+}

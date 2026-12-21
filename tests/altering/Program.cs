@@ -7,6 +7,32 @@ void Check(bool ok, string label) { if (!ok) throw new Exception(label); checks+
 
 // V3.2.98 F07: two positives are still mandatory, but a transient
 // medicine-detail OCR miss may recover on a later read-only pair.
+{
+    const string lane3371 = "옷감 가공 시설";
+    var a3371 = new AlteringRecipe("옷감", false, 1, "not_enough_ingredient",
+        new[] { new AlteringIngredient("양털", 8, 0) }, lane3371);
+    var b3371 = a3371 with { ProducedPerWork = 2 };
+    var ready3371 = a3371 with { Alterable = true, Reason = null,
+        MissingIngredients = Array.Empty<AlteringIngredient>() };
+    var rows3371 = new[] { a3371, b3371 };
+    var pick3371 = RecursiveAlteringSupplyResolver.SelectProducer("옷감", rows3371, 45);
+    Check(RecursiveAlteringSupplyResolver.ProducerOrdinal(pick3371, rows3371) == 2,
+        "V3371 lower known shortage preserves second ordinal");
+    Check(RecursiveAlteringSupplyResolver.SelectProducer("옷감",
+        new[] { b3371, ready3371 }, 45) == ready3371, "V3371 ready first");
+    var plan3371 = new AlteringPlan(lane3371, "옷감", 45, 2, false, 2) { RecipeCount = 2 };
+    Check(RecursiveAlteringSupplyResolver.RefreshProducer(plan3371, rows3371) == b3371,
+        "V3371 retained variant");
+    bool changed3371 = false;
+    try { RecursiveAlteringSupplyResolver.RefreshProducer(plan3371, rows3371.Reverse().ToArray()); }
+    catch (InvalidOperationException) { changed3371 = true; }
+    Check(changed3371, "V3371 changed yield blocks registration");
+    bool ambiguous3371 = false;
+    try { RecursiveAlteringSupplyResolver.SelectProducer("옷감", new[] { ready3371, ready3371 }, 1); }
+    catch (InvalidOperationException) { ambiguous3371 = true; }
+    Check(ambiguous3371, "V3371 ambiguous inputs block selection");
+}
+
 int f07Observed = 0;
 int f07Delays = 0;
 bool f07Recovered = await AlteringRecipeIdentityPolicy.VerifyTwoFreshObservationsWithRetriesAsync(
