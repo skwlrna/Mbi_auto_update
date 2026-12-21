@@ -90,9 +90,8 @@ internal static class MultiAlteringTelegramStatus
             if (liveRecipes is not null)
             {
                 var named = liveRecipes.Where(r => r.DisplayName == item.DisplayName).ToArray();
-                var selected = named.ElementAtOrDefault(item.RecipeOrdinal - 1);
                 var matches = item.RecipeOrdinal > 0
-                    ? named.Where(r => ReferenceEquals(r, selected) &&
+                    ? named.Where((r, position) => position + 1 == item.RecipeOrdinal &&
                         r.ProducedPerWork == item.ProducedPerWork &&
                         AlteringFacilityResolver.Resolve(r) == item.FacilityName).ToArray()
                     : liveRecipes.Where(r =>
