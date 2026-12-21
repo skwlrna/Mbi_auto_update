@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "version": "V3.3.73",
+  "purpose": "f9_verified_slot_fill",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "수정후 배포해",
+  "scope": "F9 초기 빈칸 충전, 시설 진입 오류 분리, 가공 현황 및 잔여 시간 보정",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true
+}

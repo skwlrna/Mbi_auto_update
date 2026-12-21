@@ -1388,6 +1388,38 @@ Check(seededAttempts.SequenceEqual(new[] {
       seededLaneState.Snapshot(initialSeedWood.FacilityName).MainRegisteredWorks == 1,
     "F9 initial lane spread gives medicine a turn before filling seven wood jobs");
 
+{
+    var wood73 = initialSeedWood with { TargetQuantity = 400, ProducedPerWork = 50 };
+    var med73 = initialSeedMedicine;
+    var live73 = new List<AlteringWork>();
+    var lane73 = new FacilityLaneState(Array.Empty<AlteringWork>());
+    var calls73 = new List<string>();
+    using var cancel73 = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+    try
+    {
+        await new MultiAlteringCoordinator(lane73, spreadInitialVacantLanes: true)
+            .RunAsync(new[] { wood73, med73 }, (p73, budget73, token73) =>
+            {
+                token73.ThrowIfCancellationRequested();
+                if (calls73.Count > 12 || budget73 != 1) throw new Exception("unbounded top-up");
+                calls73.Add(p73.FacilityName);
+                if (live73.Count(x => x.FacilityName == p73.FacilityName) < p73.RequiredWorks)
+                {
+                    lane73.NoteRegistration(p73, FacilityLaneOwner.Main, 1);
+                    live73.Add(new AlteringWork(p73.DisplayName, p73.FacilityName, "InProgress", false, 900));
+                }
+                return Task.FromResult(false);
+            }, _ => Task.FromResult<IReadOnlyList<AlteringWork>>(live73.ToArray()),
+            (_, token73) => { cancel73.Cancel(); token73.ThrowIfCancellationRequested(); return Task.CompletedTask; },
+            cancel73.Token);
+    }
+    catch (OperationCanceledException) when (cancel73.IsCancellationRequested) { }
+    Check(calls73.Take(2).Distinct().Count() == 2 &&
+          live73.Count(x => x.FacilityName == wood73.FacilityName) == 7 &&
+          live73.Count(x => x.FacilityName == med73.FacilityName) == 2,
+          "F9 spread then fill seven verified slots, respecting smaller goals before idle");
+}
+
 // V3.2.96: an existing full intermediate facility must not trap the sole F9
 // loop. The blocked parent yields before input, while independent medicine
 // is still given its guarded manager turn.
@@ -1983,6 +2015,18 @@ Check(partialTelegram.Contains("목재+: 0/100개") &&
       partialTelegram.Contains("2분 15초") &&
       partialTelegram.Contains("병렬 대기"),
     "Telegram status reports pending completed slots and next completion even when confirmed output is 0");
+var status73 = MultiAlteringTelegramStatus.Format(telegramSnapshot with
+{
+    LastAction = "병렬 대기 · 배치 전체 완료 전 이동 없음",
+    Items = new[] { new MultiAlteringTelegramItem("금속 가공 시설", "강철괴", 0, 400, 7, 8, "가공 진행", 600, 2, 50) }
+}, partiallyReady, telegramNow, null, new[]
+{
+    new AlteringRecipe("강철괴", false, 3, "queue_full", Array.Empty<AlteringIngredient>(), "금속 가공 시설"),
+    new AlteringRecipe("강철괴", true, 50, null, Array.Empty<AlteringIngredient>(), "금속 가공 시설")
+});
+Check(status73.Contains("현재 단계: 병렬 가공 대기") && status73.Contains("등록 누계 350개") &&
+      status73.Contains("2번 · 1회 50개") && status73.Contains("전체 예상 종료:") &&
+      status73.Contains("제법 CLI(조회 시점): 가공 가능"), "F9 waiting, selected yield, ETA and slot count");
 var allReady = partiallyReady.Select(w => w with
 {
     State = "Completed",
