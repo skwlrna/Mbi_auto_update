@@ -394,6 +394,15 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
         bool abyss = string.Equals(new DirectoryInfo(_baseDir).Name, "abyss", StringComparison.OrdinalIgnoreCase);
         if (abyss)
         {
+            if (_timeoutFieldPending)
+            {
+                Log?.Invoke("[어비스 자동복구] 퇴장 확인창 종료 이력 있음 · 재클릭 없이 필드 복귀 재검사");
+                await WaitForAbyssHomeAfterNormalExitAsync(ct);
+                _timeoutFieldPending = false;
+                ResetAbyssExitState();
+                _resumeStepIndex = 0;
+                return true;
+            }
             if (_currentStepIndex <= FindDungeonStepIndex("abyss_enter") &&
                 !_abyssCombatStartedAt.HasValue)
                 return await TryRecoverAbyssEntryScreenAsync(ct);
@@ -1846,7 +1855,9 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
             return false;
         }
 
-        if (matched < 3)
+        bool nearEnd = AbyssOutsidePolicy.SupportsFieldReturn(_timeoutFieldPending, matched,
+            kHud.Found && iHud.Found, kHud.Score, iHud.Score, end.Score, home.Score);
+        if (matched < 3 && !nearEnd)
         {
             if (scoreLogDue)
             {
@@ -1859,11 +1870,30 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
 
         var clearTitle = await _detector.DetectAsync("abyss_dungeon_clear_visual", frame, ct);
         var touch = await _detector.DetectAsync("abyss_touch_screen", frame, ct);
+        if (_timeoutFieldPending)
+        {
+            var leave = await _detector.DetectAsync("abyss_leave_dungeon", frame, ct);
+            if (leave.Found || (await _detector.DetectAsync("abyss_exit_confirm_title", frame, ct)).Found ||
+                (await DetectAbyssResultRetryAsync(frame, ct)).Found)
+            {
+                if (scoreLogDue)
+                {
+                    Log?.Invoke($"[어비스] 퇴장 후 내부 표시 감지 · 필드 판정 보류, 퇴장 아이콘={leave.Found}");
+                    _lastAbyssOutsideHudScoreLog = now;
+                }
+                return false;
+            }
+        }
         bool outside = AbyssOutsidePolicy.CanAccept(
             exitConfirmed,
             matched,
             clearTitle.Found,
             touch.Found);
+        if (nearEnd && !clearTitle.Found && !touch.Found)
+        {
+            outside = true;
+            Log?.Invoke("[어비스] 강제 퇴장 후 K/I 및 End·Home 보조 점수 일치");
+        }
 
         if (outside || scoreLogDue)
         {
@@ -1904,7 +1934,7 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
             if (await DetectAbyssOutsideWorkflowAsync(frame, ct, exitConfirmed: true))
             {
                 outsideConsecutive++;
-                Log?.Invoke($"[어비스] 퇴장 후 던전 밖 HUD 3/4 이상 확인 {outsideConsecutive}/3");
+                Log?.Invoke($"[어비스] 퇴장 후 필드 복귀 후보 확인 {outsideConsecutive}/3");
                 if (outsideConsecutive >= 3)
                 {
                     RecordScheduledOutsideExit("나가기 클릭 후 HUD 연속 3회");
@@ -1919,7 +1949,7 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
             await Task.Delay(Math.Max(250, _settings.PollIntervalMs), ct);
         }
 
-        throw new TimeoutException("나가기 후 60초 안에 퇴장 상태 + 던전 밖 HUD 4개 중 3개 이상을 확인하지 못했습니다.");
+        throw new TimeoutException("나가기 후 60초 안에 필드 복귀 신호 연속 3회을 확인하지 못했습니다.");
     }
 
     private async Task ClickTargetWithTimeoutAsync(

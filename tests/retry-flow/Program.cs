@@ -300,6 +300,11 @@ namespace DungeonVisionBot
    }
    if(args.Contains("--visual-confirmed-only")) return;
    if(args.Contains("--clear-only")) return;
+   Check(AbyssOutsidePolicy.IsLeaveIcon(766,118) && !AbyssOutsidePolicy.IsLeaveIcon(664,961), "exit icon 12/22 positions");
+   Check(AbyssOutsidePolicy.SupportsFieldReturn(true,2,true,.959,.866,.698,.576) &&
+         AbyssOutsidePolicy.SupportsFieldReturn(true,2,true,.966,.860,.697,.528), "two 12/22 field returns");
+   Check(!AbyssOutsidePolicy.SupportsFieldReturn(false,2,true,.959,.866,.698,.576) &&
+         !AbyssOutsidePolicy.SupportsFieldReturn(true,2,true,.959,.866,.45,.576), "K/I alone cannot end combat");
    Check(!AbyssOutsidePolicy.CanAccept(false,4,false,false),"outside HUD cannot count without explicit exit");
    Check(AbyssOutsidePolicy.CanAccept(true,3,false,false),"outside HUD accepted only after exit is armed");
    Check(!AbyssOutsidePolicy.CanAccept(true,4,true,false),"clear screen blocks outside acceptance");
