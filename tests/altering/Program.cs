@@ -5,6 +5,21 @@ try
 int checks = 0;
 void Check(bool ok, string label) { if (!ok) throw new Exception(label); checks++; Console.WriteLine("PASS " + label); }
 
+foreach (var (material75, skill75, node75) in new[]
+{
+    ("흑철 광석", "광석 캐기", "흑철 광맥"),
+    ("특급 통나무+", "나무 베기", "비늘 나무"),
+    ("특급 양털+", "양털 깎기", "노을 양"),
+    ("백금 광석", "광석 캐기", "백금 광맥"),
+    ("특급 통나무", "나무 베기", "흰 껍질 나무"),
+    ("특급 양털", "양털 깎기", "복슬 양")
+})
+{
+    Check(LivingSkillGatheringCatalog.TryResolveBulk(material75, out var route75) &&
+          route75.Category == skill75 && route75.TargetName == node75 && route75.BulkSupported,
+          "Season3 bulk route " + material75);
+}
+
 // V3.2.98 F07: two positives are still mandatory, but a transient
 // medicine-detail OCR miss may recover on a later read-only pair.
 {
