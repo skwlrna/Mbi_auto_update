@@ -53,14 +53,7 @@ internal static class AbyssSeasonList
     {
         point = Point.Empty;
         if (image.Width != 800 || image.Height != 1000) return 0;
-        int purple = 0;
-        for (int x = 360; x <= 440; x += 8)
-        for (int y = 407; y <= 421; y += 3)
-        {
-            Color c = image.GetPixel(x, y);
-            if (c.B > 175 && c.B - c.R > 55 && c.B - c.G > 65) purple++;
-        }
-        if (purple < 16) return 0;
+        // Weekly loot controls change after a clear. Identify the list by its cards alone.
         for (int page = 1; page <= 2; page++)
         {
             int seen = 0;
