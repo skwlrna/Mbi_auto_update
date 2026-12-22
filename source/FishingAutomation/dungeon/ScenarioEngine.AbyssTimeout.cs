@@ -7,6 +7,7 @@ internal sealed partial class ScenarioEngine
 {
     private long? _abyssCombatStartedAt;
     private bool _abyssExitInProgress;
+    private bool _timeoutFieldPending;
 
     private void ResetAbyssExitState(bool clearConfirmed = false)
     {
@@ -187,6 +188,11 @@ internal sealed partial class ScenarioEngine
             }
 
             var target = await _detector.DetectAsync("abyss_leave_dungeon", frame, ct);
+            if (target.Found && !AbyssOutsidePolicy.IsLeaveIcon(target.Center.X, target.Center.Y))
+            {
+                Log?.Invoke($"[어비스] 퇴장 아이콘 범위 밖 후보 차단 {target.Center}");
+                target = DetectionResult.NotFound;
+            }
             if (target.Found && previous.Found &&
                 target.Bounds.IntersectsWith(previous.Bounds))
             {
@@ -236,6 +242,32 @@ internal sealed partial class ScenarioEngine
 
         try
         {
+            // One bounded grace period per timeout, without additional input.
+            using (var probe = await CaptureGameWindowAsync(ct))
+            {
+                if (await ConfirmAbyssCompletedResultAsync(probe, ct))
+                {
+                    MarkAbyssCompletedResult("시간 초과 시 결과 확인");
+                    return;
+                }
+                if (await HandleAbyssLateClearAsync(probe, ct)) return;
+                if (await HasAbyssCombatEvidenceAsync(probe, ct))
+                {
+                    Log?.Invoke("[어비스] 10분 경계 전투 표시 확인 · 최대 12초 결과 재검사");
+                    var grace = Stopwatch.StartNew();
+                    while (grace.Elapsed < TimeSpan.FromSeconds(12))
+                    {
+                        await Task.Delay(600, ct);
+                        using var fresh = await CaptureGameWindowAsync(ct);
+                        if (await ConfirmAbyssCompletedResultAsync(fresh, ct))
+                        {
+                            MarkAbyssCompletedResult("전투 추가 대기 중 결과 확인");
+                            return;
+                        }
+                        if (await HandleAbyssLateClearAsync(fresh, ct)) return;
+                    }
+                }
+            }
             // Late completion is always handled before a forced exit.
             using (var before = await CaptureGameWindowAsync(ct))
             {
@@ -277,7 +309,7 @@ internal sealed partial class ScenarioEngine
                 // screen. Require the ACTUAL in-dungeon leave icon instead.
                 firstCombatLeaveIcon = await _detector.DetectAsync(
                     "abyss_leave_dungeon", afterCancel, ct);
-                if (!firstCombatLeaveIcon.Found)
+                if (!firstCombatLeaveIcon.Found || !AbyssOutsidePolicy.IsLeaveIcon(firstCombatLeaveIcon.Center.X, firstCombatLeaveIcon.Center.Y))
                     throw new InvalidOperationException(
                         "ESC 후 실제 던전 내부 퇴장 아이콘 없음 · 완료 결과 오인 방지 안전 정지");
             }
@@ -291,7 +323,7 @@ internal sealed partial class ScenarioEngine
                 }
                 var secondCombatLeaveIcon = await _detector.DetectAsync(
                     "abyss_leave_dungeon", freshCombat, ct);
-                if (!secondCombatLeaveIcon.Found ||
+                if (!secondCombatLeaveIcon.Found || !AbyssOutsidePolicy.IsLeaveIcon(secondCombatLeaveIcon.Center.X, secondCombatLeaveIcon.Center.Y) ||
                     !secondCombatLeaveIcon.Bounds.IntersectsWith(firstCombatLeaveIcon.Bounds))
                     throw new InvalidOperationException(
                         "ESC 후 던전 퇴장 아이콘 2프레임 불일치 · 미완료 확인 전 퇴장 금지");
@@ -325,7 +357,11 @@ internal sealed partial class ScenarioEngine
                 throw new InvalidOperationException(
                     "확인창 Space 1회 후 8초간 팝업 유지 · Space 반복 없이 안전 정지");
 
+            _timeoutFieldPending = true;
+            _abyssCombatStartedAt = null;
+            Log?.Invoke("[어비스] 강제 퇴장 확인창 소멸 2회 · 재퇴장 차단, 필드 확인 시작");
             await WaitForAbyssHomeAfterNormalExitAsync(ct);
+            _timeoutFieldPending = false;
             ResetAbyssExitState();
             _abyssCombatStartedAt = null;
             Log?.Invoke($"[어비스] 미완료 던전 강제 퇴장 및 밖 확인 -> {step.TimeoutRestartDelaySeconds}초 후 재시작");

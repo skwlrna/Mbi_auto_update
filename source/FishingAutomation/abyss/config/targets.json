@@ -132,10 +132,10 @@
     "Id": "abyss_leave_dungeon",
     "Kind": "hybrid",
     "Roi": {
-      "X": 0,
-      "Y": 0,
-      "Width": 800,
-      "Height": 1000
+      "X": 675,
+      "Y": 45,
+      "Width": 125,
+      "Height": 160
     },
     "TemplatePath": "templates/leave_dungeon.png",
     "Threshold": 0.68,

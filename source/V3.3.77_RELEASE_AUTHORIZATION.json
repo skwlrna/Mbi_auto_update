@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "version": "V3.3.77",
+  "purpose": "abyss_timeout_field_return",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "수정하고 배포해",
+  "scope": "어비스 전투 시간 초과 및 강제 퇴장 후 필드 복귀 자동복구",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true
+}
