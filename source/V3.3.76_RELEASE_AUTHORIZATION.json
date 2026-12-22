@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "version": "V3.3.76",
+  "purpose": "abyss_weekly_cards",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "배포해",
+  "scope": "어비스 카드 인식에서 주간 전리품 버튼 의존성 제거",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true
+}
