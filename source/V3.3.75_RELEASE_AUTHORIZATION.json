@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "version": "V3.3.75",
+  "purpose": "season3_gathering_abyss",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "배포해",
+  "scope": "신규 채집 3종 및 시즌2·3 어비스 카드 선택과 반복 드래그 방지",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true
+}
