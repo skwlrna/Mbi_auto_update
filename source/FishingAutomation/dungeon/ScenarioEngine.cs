@@ -1002,10 +1002,36 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
         string label = upper ? step.Target : step.Target + "_label";
         var timer = Stopwatch.StartNew();
         int moves = 0;
+        int lastPage = -1;
+        Log?.Invoke($"[어비스] 선택 대상 {step.Target} · 시즌 {(upper ? 3 : 2)}");
         while (timer.Elapsed < TimeSpan.FromSeconds(step.TimeoutSeconds))
         {
             ct.ThrowIfCancellationRequested();
             using var frame = await CaptureGameWindowAsync(ct);
+            int page = AbyssSeasonList.Locate(frame, step.Target, out var card);
+            if (lastPage != page)
+            {
+                Log?.Invoke($"[어비스] 카드 목록 위치 {page} (0 미확인, 1 상단, 2 하단) · 목표 {card}");
+                lastPage = page;
+            }
+
+            if (!card.IsEmpty)
+            {
+                await Task.Delay(220, ct);
+                using var fresh = await CaptureGameWindowAsync(ct);
+                if (AbyssSeasonList.Locate(fresh, step.Target, out var again) == page &&
+                    again == card && NativeMethods.GetForegroundWindow() == _hwnd)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    _input.ClickClientPoint(_hwnd, again);
+                    Log?.Invoke($"[어비스] 카드 그림 및 위치 2회 확인 후 선택 · {step.Target} @ {again}");
+                    await Task.Delay(450, ct);
+                    return;
+                }
+                continue;
+            }
+
+            // Retain the existing text and legacy template paths for other list positions.
             var hit = await _detector.DetectAsync(label, frame, ct);
             string detectorId = label;
             if (!hit.Found && !upper)
@@ -1013,12 +1039,14 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
                 detectorId = step.Target;
                 hit = await _detector.DetectAsync(detectorId, frame, ct);
             }
-            if (hit.Found && hit.Center.Y is >= 505 and <= 963)
+            bool InList(Point p) => p.Y is >= 505 and <= 963 && p.X is >= 172 and <= 628;
+            if (hit.Found && InList(hit.Center))
             {
                 await Task.Delay(220, ct);
                 using var next = await CaptureGameWindowAsync(ct);
                 var verified = await _detector.DetectAsync(detectorId, next, ct);
-                if (verified.Found && Math.Abs(hit.Center.Y - verified.Center.Y) <= 6 &&
+                if (verified.Found && InList(verified.Center) &&
+                    Math.Abs(hit.Center.Y - verified.Center.Y) <= 6 &&
                     Math.Abs(hit.Center.X - verified.Center.X) <= 12 &&
                     NativeMethods.GetForegroundWindow() == _hwnd)
                 {
@@ -1029,13 +1057,18 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
                     return;
                 }
             }
-            else if (moves < 2 && await VerifyAbyssSelectionScreenAsync(ct))
+            else if (AbyssSeasonList.NeedsMove(page, upper, moves, false) &&
+                     await VerifyAbyssSelectionScreenAsync(ct))
             {
+                using var current = await CaptureGameWindowAsync(ct);
+                int currentPage = AbyssSeasonList.Locate(current, step.Target, out var now);
+                if (!AbyssSeasonList.NeedsMove(currentPage, upper, moves, !now.IsEmpty)) continue;
                 if (NativeMethods.GetForegroundWindow() != _hwnd)
                     throw new InvalidOperationException("어비스 목록 이동 전 게임 포커스 해제");
                 Point top = new(420, 538), bottom = new(420, 917);
                 _input.DragClientPoint(_hwnd, upper ? top : bottom, upper ? bottom : top, 440, ct);
                 moves++;
+                Log?.Invoke($"[어비스] 목록 {(upper ? "상단" : "하단")} 이동 1회 · {step.Target}");
                 await Task.Delay(700, ct);
             }
             await Task.Delay(300, ct);
@@ -1064,9 +1097,10 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
         {
             ct.ThrowIfCancellationRequested();
             using var frame = await CaptureGameWindowAsync(ct);
-            bool foundAny = false;
-            string foundId = "";
+            bool foundAny = AbyssSeasonList.Locate(frame, "", out _) != 0;
+            string foundId = foundAny ? "season_cards" : "";
 
+            if (!foundAny)
             foreach (string id in ids)
             {
                 var r = await _detector.DetectAsync(id, frame, ct);

@@ -105,6 +105,55 @@ namespace DungeonVisionBot
   static void Check(bool v,string s){if(!v)throw new Exception(s);Console.WriteLine("PASS "+s);}
   static async Task Main(string[] args)
   {
+   using(var menu=new Bitmap(800,1000))
+   {
+    // Quantized, vertically shifted color measurements from the two list captures.
+    byte[][] palette={
+      new byte[]{48,64,88,40,72,112,48,80,120,88,128,144,64,48,56,24,64,112,56,96,128,32,56,120,64,96,136,120,120,128,72,64,80,32,80,136,48,56,88,48,96,144,88,112,128,176,152,160,56,72,104,24,80,160},
+      new byte[]{64,32,40,48,16,24,56,24,24,160,88,88,40,16,24,64,8,8,72,24,32,40,16,16,104,24,24,152,104,104,48,8,8,80,24,24,80,24,24,56,8,16,104,24,16,72,56,64,64,16,24,104,48,40},
+      new byte[]{80,72,88,80,80,104,96,88,104,160,168,184,144,160,184,32,40,72,104,104,120,56,48,72,88,88,112,168,168,200,40,56,80,152,176,208,96,88,112,64,64,88,88,88,112,160,168,192,40,56,80,96,120,152},
+      new byte[]{80,104,64,72,104,64,16,24,32,56,40,48,56,48,40,0,0,0,112,136,72,88,80,80,88,120,64,48,16,16,8,8,8,24,40,8,32,40,40,40,56,40,32,32,24,40,0,0,56,64,32,8,8,0},
+      new byte[]{32,32,40,40,40,56,40,40,64,40,40,64,8,8,24,0,0,8,32,32,48,40,40,56,64,72,88,136,128,128,72,72,120,144,120,168,40,48,72,48,48,64,72,80,96,112,112,112,64,56,96,120,96,176},
+      new byte[]{48,56,80,32,72,88,40,48,56,120,112,128,56,72,64,64,88,104,32,64,80,16,40,56,64,72,80,104,120,136,64,40,48,56,88,104,32,64,80,16,24,32,40,32,40,72,72,96,136,136,88,72,80,88},
+    };
+    string[] ids75={"abyss_dungeon_undersea_temple","abyss_dungeon_phantom_anchor","abyss_dungeon_crimson_cradle","abyss_dungeon_hallucination_anchorage","abyss_dungeon_madness_cave","abyss_dungeon_scattered_waterway"};
+    void PaintPage(int[] centers)
+    {
+     using var draw=Graphics.FromImage(menu);
+     draw.Clear(Color.Black);
+     draw.FillRectangle(Brushes.SlateBlue,355,405,96,22);
+     for(int n=0;n<6;n++)
+     {
+      int y=centers[n]; if(y==0)continue;
+      draw.FillRectangle(Brushes.White,196,y-22,78,12);
+      int t=0;
+      for(int dy=-29;dy<=29;dy+=29)
+      for(int x=370;x<=590;x+=44)
+      {
+       using var paint=new SolidBrush(Color.FromArgb(palette[n][t++],palette[n][t++],palette[n][t++]));
+       draw.FillRectangle(paint,x-15,y+dy-12,30,24);
+      }
+     }
+    }
+    for(int page=1;page<=2;page++)
+    {
+     int[] centers=page==1?new[]{564,671,778,930,0,0}:new[]{0,0,564,716,823,930};
+     PaintPage(centers);
+     for(int n=0;n<6;n++)
+     {
+      int located=AbyssSeasonList.Locate(menu,ids75[n],out var pos);
+      Check(located==page && pos==(centers[n]==0?Point.Empty:new Point(400,centers[n])),
+          $"Abyss card {ids75[n]} page {page}");
+     }
+    }
+    Check(!AbyssSeasonList.NeedsMove(1,true,0,false) &&
+        AbyssSeasonList.NeedsMove(2,true,0,false) &&
+        !AbyssSeasonList.NeedsMove(2,true,1,false) &&
+        !AbyssSeasonList.NeedsMove(0,true,1,false),"Abyss temple: no top drag or repeated drag");
+    PaintPage(new[]{564,0,0,0,0,0});
+    Check(AbyssSeasonList.Locate(menu,ids75[0],out var ignored)==0 && ignored.IsEmpty,
+        "Abyss isolated artwork cannot authorize input");
+   }
    using(var popup74=new Bitmap(800,1000))
    using(var paint74=Graphics.FromImage(popup74))
    using(var panel74=new SolidBrush(Color.FromArgb(34,39,51)))
