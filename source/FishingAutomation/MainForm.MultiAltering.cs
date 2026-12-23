@@ -76,7 +76,7 @@ public sealed partial class MainForm
         _productionTargetQuantity = checked(priorOutput + plans.Sum(x => x.TargetQuantity));
         _productionCurrentQuantity = priorOutput;
         _productionFacilityName = "시설별 병렬 배치";
-        _productionProgressSummary = $"다중가공 준비 · {plans.Count}종 · 시설별 품목 순차 7칸 배치";
+        _productionProgressSummary = $"다중가공 준비 · {plans.Count}종 · 시설별 품목 순차 8칸 배치";
         if (!remoteOrder)
             _todayAlteringRun = new TodayRun("가공",
                 plans.Count == 1 ? $"{plans[0].DisplayName} · 목표 {plans[0].TargetQuantity:N0}개" : $"다중가공 {plans.Count}종",
@@ -84,7 +84,7 @@ public sealed partial class MainForm
         ResetAlteringStatus(plans);
         SetStatus($"다중가공 병렬 배치 준비 · {plans.Count}종", Blue);
         _log.Write(
-            $"[다중가공] {(isResume ? "최근 작업 이어하기" : "시작(F9)")} · 작업 {plans.Count}종 · 시설별 최대 7칸 독립 병렬 운용 · " +
+            $"[다중가공] {(isResume ? "최근 작업 이어하기" : "시작(F9)")} · 작업 {plans.Count}종 · 시설별 최대 8칸 독립 병렬 운용 · " +
             "같은 시설은 품목 완주 후 다음 품목 · 한 칸 완료마다 이동하지 않음");
 
         try
@@ -121,7 +121,7 @@ public sealed partial class MainForm
                 singleCharacterMode ? "1캐릭터 · 신규 작업" : "신규 작업";
             _log.Write(isResume
                 ? "[다중가공] 이전 배치 이어하기 · 목표/완료 기록 유지 · 게임 상태 재검증 후에만 등록"
-                : "[다중가공] F9 신규 실행 · 중간관리자가 선택 목록/시설별 대기열/7칸 " +
+                : "[다중가공] F9 신규 실행 · 중간관리자가 선택 목록/시설별 대기열/8칸 " +
                   "혼합 배치를 전부 지휘 · 기존 F10 기록 자동 이어하기 없음");
             if (singleCharacterMode)
                 _log.Write("[다중가공] 단일 캐릭터 전용 · CLI 서버명만 검증 · " +
@@ -167,7 +167,7 @@ public sealed partial class MainForm
             {
                 string laneEvidence = string.Join("; ",
                     plans.Select(x => x.FacilityName).Distinct(StringComparer.Ordinal).Select(f =>
-                        $"{f} {currentWorks.Count(x => x.FacilityName == f)}/7" +
+                        $"{f} {currentWorks.Count(x => x.FacilityName == f)}/8" +
                         $" (완료 {currentWorks.Count(x => x.FacilityName == f && x.IsCompleted)})"));
                 _log.Write("[CLI][가공 대기열] queue_full 재검증 · " + laneEvidence);
             }
@@ -700,7 +700,7 @@ public sealed partial class MainForm
                     _productionProgressSummary =
                         $"다중가공 {_productionCurrentQuantity:N0}/{_productionTargetQuantity:N0} · " +
                         $"{plan.DisplayName} {p.ConfirmedQuantity:N0}/{p.TargetQuantity:N0} · " +
-                        $"대기열 {p.FacilityWorks}/7 · 전체 ETA " +
+                        $"대기열 {p.FacilityWorks}/8 · 전체 ETA " +
                         $"{(p.TotalRemainingSeconds?.ToString() ?? "계산 중")}초";
                     UpdateStats();
                     RefreshProductionDashboard();
@@ -710,7 +710,7 @@ public sealed partial class MainForm
             _productionCurrentQuantity = checked(priorOutput + progress.Values.Sum());
             _productionProgressSummary =
                 $"중간관리자 {(isResume ? "이전 배치 재개" : "신규 배치 시작")} · {_productionCurrentQuantity:N0}/{_productionTargetQuantity:N0} · " +
-                $"시설별 품목 순차 7칸 배치";
+                $"시설별 품목 순차 8칸 배치";
             UpdateStats();
             RefreshProductionDashboard();
 
@@ -1162,7 +1162,7 @@ public sealed partial class MainForm
                 _productionProgressSummary =
                     $"다중가공 {plans.Count}/{plans.Count}종 완료 · 시설별 품목 순차 배치 운용 완료";
                 NoteMultiAlteringAction("모든 다중가공 작업 완료 · 수령 및 확인 완료");
-                _log.Write("[다중가공] 전체 작업 정상 완료 · 시설별 7칸 품목 순차 배치 운용");
+                _log.Write("[다중가공] 전체 작업 정상 완료 · 시설별 8칸 품목 순차 배치 운용");
                 SetStatus("다중가공 완료", Green);
                 reachedTarget = true;
             }

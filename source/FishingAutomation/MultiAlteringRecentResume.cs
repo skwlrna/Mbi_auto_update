@@ -207,9 +207,9 @@ internal static class MultiAlteringRecentResume
             var facility = before.Where(x => x.FacilityName == plan.FacilityName).ToArray();
             int live = facility.Count(x =>
                 x.DisplayName == plan.DisplayName || x.DisplayName == plan.OutputName);
-            if (facility.Length > 7)
+            if (facility.Length > 8)
                 throw new InvalidOperationException(
-                    $"{plan.FacilityName}: 시설 대기열이 7칸을 초과하여 검증할 수 없습니다.");
+                    $"{plan.FacilityName}: 시설 대기열이 8칸을 초과하여 검증할 수 없습니다.");
             // Old F9 jobs are NOT part of this batch's goal. The durable
             // initial-existing counter is a separate provenance bucket.
             // Work IDs are unavailable: only a fully conserved sum of

@@ -385,10 +385,10 @@ internal sealed class AlteringAutomation
         int maxRegistrations,
         CancellationToken ct)
     {
-        if (maxRegistrations is < 1 or > 7)
+        if (maxRegistrations is < 1 or > 8)
             throw new ArgumentOutOfRangeException(
                 nameof(maxRegistrations),
-                "다중가공 한 번의 배치 등록 제한은 1~7칸이어야 합니다.");
+                "다중가공 한 번의 배치 등록 제한은 1~8칸이어야 합니다.");
         return RunCoreAsync(
             plan,
             yieldAtBatchBoundary: true,
@@ -607,7 +607,7 @@ internal sealed class AlteringAutomation
             var initialLane = _facilityState?.Snapshot(plan.FacilityName);
             // 2026-10-18 V3.2.25 live failure: a leather recipe with six
             // pre-F9 completed works and a durable raw-material-exhausted
-            // checkpoint could never fill the seventh slot. Continuing the
+            // checkpoint could never fill the eighth slot. Continuing the
             // initial-vacancy exemption skipped collection indefinitely and
             // eventually tripped the lane watchdog. An exhausted recipe must
             // NOT register any further jobs, but may collect a proven
@@ -617,8 +617,8 @@ internal sealed class AlteringAutomation
                 initialLane is not null &&
                 initialLane.InitialObservedWorks > 0 &&
                 initialLane.MainRegisteredWorks <
-                    Math.Max(0, 7 - initialLane.InitialObservedWorks) &&
-                works.Count(x => x.FacilityName == plan.FacilityName) < 7 &&
+                    Math.Max(0, 8 - initialLane.InitialObservedWorks) &&
+                works.Count(x => x.FacilityName == plan.FacilityName) < 8 &&
                 QueuedWorks < plan.RequiredWorks;
             if (!fillingInitialVacancies &&
                 works.Any(x => x.FacilityName == plan.FacilityName && x.IsCompleted))
@@ -745,7 +745,7 @@ internal sealed class AlteringAutomation
             }
 
             int facilityCount = works.Count(x => x.FacilityName == plan.FacilityName);
-            int freeSlots = Math.Max(0, 7 - facilityCount);
+            int freeSlots = Math.Max(0, 8 - facilityCount);
             if (QueuedWorks < plan.RequiredWorks && freeSlots > 0)
             {
                 int batchGoal = Math.Min(freeSlots, plan.RequiredWorks - QueuedWorks);
@@ -896,18 +896,18 @@ internal sealed class AlteringAutomation
                                 "실제 필드/타 시설 이탈 전 현장확정 유지 · 중간관리자 판단 유지");
                             try
                             {
-                                // For leather, opportunistically fill up to seven
+                                // For leather, opportunistically fill up to eight
                                 // intermediate tickets per facility batch. The
                                 // resolver still preflights one parent ticket,
                                 // and its child scheduler may stop early at a
                                 // verified raw-hide/tannin boundary. Never
                                 // demand the full 67-ticket target up front.
                                 int supplyWorks = plan.FacilityName == "가죽 가공 시설"
-                                    ? Math.Min(7, remainingWorks) : remainingWorks;
+                                    ? Math.Min(8, remainingWorks) : remainingWorks;
                                 if (plan.FacilityName == "가죽 가공 시설")
                                     Log?.Invoke(
                                         $"[자동 가공] 가죽 중간재료 묶음 보충 · 최대 {supplyWorks}회분 · " +
-                                        "원재료 1회분 안전 확인 후 최대 7칸 등록·묶음 수령");
+                                        "원재료 1회분 안전 확인 후 최대 8칸 등록·묶음 수령");
                                 await _supplyResolver.ResolveAsync(plan, recipe, supplyWorks, ct);
                             }
                             catch (MaterialSupplyHoldException hold)
@@ -977,7 +977,7 @@ internal sealed class AlteringAutomation
 
                     works = await _data.WorksAsync(ct);
                     int currentFacilityCount = works.Count(x => x.FacilityName == plan.FacilityName);
-                    if (currentFacilityCount >= 7)
+                    if (currentFacilityCount >= 8)
                         break;
 
                     int previous = Matching(works, plan).Count();
@@ -1088,7 +1088,7 @@ internal sealed class AlteringAutomation
                 continue;
             }
 
-            bool full = facilityCount >= 7;
+            bool full = facilityCount >= 8;
             if (full && !works.Any(x => x.FacilityName == plan.FacilityName && x.State == "InProgress"))
                 throw new InvalidOperationException("가공 대기열이 가득 찼지만 진행 중인 작업이 없습니다. 게임에서 작업 상태를 확인하세요.");
 
@@ -1487,7 +1487,7 @@ internal sealed class AlteringAutomation
             throw new InvalidOperationException(
                 $"{plan.FacilityName} 다중가공 묶음 수령 차단 · " +
                 $"시설 전체 {totalBefore}건 중 완료 {count}건 · " +
-                "일부만 완료된 7칸 배치는 모두 받기/Space 입력 없이 대기해야 합니다.");
+                "일부만 완료된 8칸 배치는 모두 받기/Space 입력 없이 대기해야 합니다.");
         }
 
         ct.ThrowIfCancellationRequested();

@@ -802,16 +802,16 @@ static class Program
             using var next = new MultiAlteringBatchStore(temp.Path); await Open(next, world, new[] { Wood }); await Finish(Wood, next, world);
             Check(next.BatchId != oldId && world.Registered.Count == 10 && world.Counts[Wood.OutputName] == 200, "Normal equal new batch blocked");
         });
-        await Test("L/sequential recipes, seven slots, whole-facility receipt and reuse", async () =>
+        await Test("L/sequential recipes, eight slots, whole-facility receipt and reuse", async () =>
         {
             using var temp = new Temp();
-            var a = Steel with { TargetQuantity = 40 }; var b = new AlteringPlan(Steel.FacilityName, "철괴", 70, 10, false);
+            var a = Steel with { TargetQuantity = 40 }; var b = new AlteringPlan(Steel.FacilityName, "철괴", 80, 10, false);
             var plans = new[] { a, b }; var world = new World(plans) { ImmediateCompletion = false, InjectPartial = true };
             using var batch = new MultiAlteringBatchStore(temp.Path); await Open(batch, world, plans);
             await new Harness(batch, plans, world).Run();
-            Check(world.Registered.Take(4).All(x => x == a.DisplayName) && world.Registered.Skip(4).Take(7).All(x => x == b.DisplayName), "Sequential recipe registration changed");
-            Check(world.MaxQueue == 7 && world.PartialSeen && world.Receipts == 2 && world.PartialReceipts == 0, "Seven-slot/receipt policy changed");
-            Check(world.Registered.Count(x => x == a.DisplayName) == 4 && world.Registered.Count(x => x == b.DisplayName) == 7, "Completed item registered again");
+            Check(world.Registered.Take(4).All(x => x == a.DisplayName) && world.Registered.Skip(4).Take(8).All(x => x == b.DisplayName), "Sequential recipe registration changed");
+            Check(world.MaxQueue == 8 && world.PartialSeen && world.Receipts == 2 && world.PartialReceipts == 0, "Eight-slot/receipt policy changed");
+            Check(world.Registered.Count(x => x == a.DisplayName) == 4 && world.Registered.Count(x => x == b.DisplayName) == 8, "Completed item registered again");
             Check(world.QueueDirectives.Count(x => x == AlteringFacilityEntryDirective.FreshMoveRequired) == 1 &&
                 world.QueueDirectives.Skip(1).All(x => x == AlteringFacilityEntryDirective.ReuseCoordinatorConfirmedOnsite), "Fresh/Reuse changed");
         });
@@ -1454,7 +1454,7 @@ static class Program
         {
             ct.ThrowIfCancellationRequested();
             if (ImmediateCompletion) CompleteAll();
-            if (InjectPartial && !PartialSeen && Works.Count == 7)
+            if (InjectPartial && !PartialSeen && Works.Count == 8)
             { Works[0] = Works[0] with { State = "Completed", IsCompleted = true, RemainingSeconds = 0 }; PartialSeen = true; }
             OnWorksRead?.Invoke();
             return Task.FromResult<IReadOnlyList<AlteringWork>>(Works.ToArray());

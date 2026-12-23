@@ -42,7 +42,7 @@ internal sealed record FacilityLaneSnapshot(
     int IntermediateDepth);
 
 /// <summary>
-/// Conservative ownership ledger for one seven-slot altering facility lane.
+/// Conservative ownership ledger for one eight-slot altering facility lane.
 ///
 /// The CLI does not expose stable work IDs, so this class never pretends it can
 /// identify an individual work after mixed receipt/cancellation. Instead it owns
@@ -207,10 +207,10 @@ internal sealed class FacilityLaneState
         int confirmedRegistrations)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        if (confirmedRegistrations < 0 || confirmedRegistrations > 7)
+        if (confirmedRegistrations < 0 || confirmedRegistrations > 8)
             throw new ArgumentOutOfRangeException(
                 nameof(confirmedRegistrations),
-                "한 번의 시설 소유권 갱신에서 등록 가능한 작업은 0~7건입니다.");
+                "한 번의 시설 소유권 갱신에서 등록 가능한 작업은 0~8건입니다.");
         if (confirmedRegistrations == 0)
             return;
 
@@ -265,7 +265,7 @@ internal sealed class FacilityLaneState
         lane.IntermediateOwners.Add(key);
         Log?.Invoke(
             $"[시설 소유권] {facilityName.Replace(" 시설", "")} · 중간재료 소유권 확보 · " +
-            $"중첩 깊이 {lane.IntermediateOwners.Count} · 현재 대기열 0/7");
+            $"중첩 깊이 {lane.IntermediateOwners.Count} · 현재 대기열 0/8");
     }
 
     internal void ReleaseIntermediate(
@@ -333,7 +333,7 @@ internal sealed class FacilityLaneState
         var s = Snapshot(facilityName);
         return
             $"기존 {s.InitialObservedWorks} · 메인등록 {s.MainRegisteredWorks} · " +
-            $"중간재료등록 {s.IntermediateRegisteredWorks} · 현재 {s.LiveWorks}/7" +
+            $"중간재료등록 {s.IntermediateRegisteredWorks} · 현재 {s.LiveWorks}/8" +
             (s.IntermediateLease ? $" · 중간재료 소유중({s.IntermediateDepth}단계)" : "");
     }
 

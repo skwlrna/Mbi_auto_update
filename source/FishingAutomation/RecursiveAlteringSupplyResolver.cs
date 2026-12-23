@@ -147,7 +147,7 @@ internal static class MultiAlteringMaterialPreflightPolicy
                     : recipe.Alterable
                         ? "첫 작업 가공 가능 · 이후 재료는 실행 직전 재검증"
                         : $"가공 보류 Reason={recipe.Reason ?? "unknown"} · 부족 정보 없음";
-            result.Add($"{plan.FacilityName} · {plan.DisplayName} · {occupied}/7칸 · {state}");
+            result.Add($"{plan.FacilityName} · {plan.DisplayName} · {occupied}/8칸 · {state}");
         }
         return result;
     }
@@ -192,7 +192,7 @@ internal static class MultiAlteringMaterialPreflightPolicy
             }
 
             // Some CLI versions replace the shortage reason with queue_full
-            // while another selected facility has seven occupied slots. Only
+            // while another selected facility has eight occupied slots. Only
             // an exact prior *user-selected* shortage snapshot may fill this
             // gap, and only when the fresh CLI confirms queue_full.
             if (fresh.Alterable ||
@@ -379,7 +379,7 @@ internal sealed class RecursiveAlteringSupplyResolver : IAlteringSupplyResolver
 
             Log?.Invoke($"[재료 해결] {parentPlan.DisplayName} -> {missing.DisplayName} 부족 {deficit}개 " +
                         $"(현재 {current} / 남은 작업 기준 {requiredTotal})");
-            // A leather batch may speculatively prepare up to seven parent
+            // A leather batch may speculatively prepare up to eight parent
             // tickets. Only the next confirmed ticket is compulsory; stop a
             // child at a later genuine raw shortage and use verified partial
             // output instead of discarding the entire batch.
@@ -561,7 +561,7 @@ internal sealed class RecursiveAlteringSupplyResolver : IAlteringSupplyResolver
                         var lane = (await _altering.WorksAsync(ct))
                             .Where(x => x.FacilityName == facility).ToArray();
                         int completed = lane.Count(x => x.IsCompleted);
-                        Log?.Invoke($"[재료 해결][대기열] {itemName} · {facility} · {lane.Length}/7칸 · 완료 {completed} · 진행 {lane.Length - completed} · CLI={producer.Reason}");
+                        Log?.Invoke($"[재료 해결][대기열] {itemName} · {facility} · {lane.Length}/8칸 · 완료 {completed} · 진행 {lane.Length - completed} · CLI={producer.Reason}");
                         if (lane.Length > 0 && completed == lane.Length)
                         {
                             var receiver = new AlteringAutomation(_altering, _alteringScreen,
@@ -571,7 +571,7 @@ internal sealed class RecursiveAlteringSupplyResolver : IAlteringSupplyResolver
                                 throw new AlteringQueueUnavailableException($"{itemName} · {facility} 완료품 수령 미확인 · 퀘스트 재생성 없이 정지");
                             contradictoryReads = 0;
                         }
-                        else if (lane.Length == 7)
+                        else if (lane.Length == 8)
                         {
                             contradictoryReads = 0;
                             await (_delay ?? Task.Delay)(TimeSpan.FromSeconds(5), ct);
@@ -580,7 +580,7 @@ internal sealed class RecursiveAlteringSupplyResolver : IAlteringSupplyResolver
                         {
                             if (++contradictoryReads >= 3)
                                 throw new AlteringQueueUnavailableException(
-                                    $"{itemName} · {facility} · queue_full/실제 {lane.Length}/7칸 불일치 · 완료 {completed} · 진행 {lane.Length - completed} · 퀘스트 재생성 없이 정지");
+                                    $"{itemName} · {facility} · queue_full/실제 {lane.Length}/8칸 불일치 · 완료 {completed} · 진행 {lane.Length - completed} · 퀘스트 재생성 없이 정지");
                             await (_delay ?? Task.Delay)(TimeSpan.FromMilliseconds(500), ct);
                         }
                         long received = Math.Max(0, await _altering.ItemCountAsync(itemName, ct) - beforeQueue);

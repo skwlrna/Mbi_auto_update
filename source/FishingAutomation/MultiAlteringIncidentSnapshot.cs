@@ -68,7 +68,7 @@ internal static class MultiAlteringIncidentSnapshot
                     occupied = local.Length,
                     completed = local.Count(w => w.IsCompleted),
                     running = local.Count(w => w.State == "InProgress"),
-                    jobs = local.Take(7).Select(w => new
+                    jobs = local.Take(8).Select(w => new
                     {
                         recipe = w.DisplayName, state = w.State,
                         completed = w.IsCompleted,
