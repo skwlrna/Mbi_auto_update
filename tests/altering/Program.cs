@@ -5182,7 +5182,7 @@ var mixedPlans = new[]
 {
     new AlteringPlan("목재 가공 시설", "목재", 4, 1, false),
     new AlteringPlan("목재 가공 시설", "목재+", 3, 1, false),
-    new AlteringPlan("금속 가공 시설", "강철괴", 7, 1, false)
+    new AlteringPlan("금속 가공 시설", "강철괴", 8, 1, false)
 };
 var mixedWorks = new List<AlteringWork>();
 var mixedCalls = new List<string>();
@@ -5307,14 +5307,14 @@ Check(true,
     "F9 verified whole-facility receipt callback reconciles queue shrink before subsequent registration");
 Check(mixedRegistered["목재"] == 4 &&
       mixedRegistered["목재+"] == 3 &&
-      mixedRegistered["강철괴"] == 7,
+      mixedRegistered["강철괴"] == 8,
     "mixed scheduler registers each plan only to its required work count");
 Check(mixedLaneState.Snapshot("목재 가공 시설").MainRegisteredWorks == 7 &&
-      mixedLaneState.Snapshot("금속 가공 시설").MainRegisteredWorks == 7,
+      mixedLaneState.Snapshot("금속 가공 시설").MainRegisteredWorks == 8,
     "main facility ownership ledger matches confirmed sequential registrations");
 Check(callsAtPartialCompletion == callsBeforeWholeBatchCompletion,
     "one completed slot never causes a facility revisit before the whole batch completes");
-Check(mixedCalls.Take(14).Count(x => x == "강철괴") == 7,
+Check(mixedCalls.Take(16).Count(x => x == "강철괴") == 8,
     "independent facility stays parallel while other facility finishes its recipe");
 
 try

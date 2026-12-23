@@ -236,7 +236,7 @@ Match-Required $alterTests 'H3: wing-safety aggregate preserves both failures' '
 # confirmed whole-facility receipt. Observation/empty verification comes first.
 $dependencyRun = Method-Block $multiAlterDependency 'public async Task RunAsync' '\r?\n    private async Task<AlteringWork\[\]> WaitForFacilityBatchBoundaryAsync' 'intermediate dependency run'
 Match-Required $dependencyRun 'CollectReadyBatchAsync\(requestedPlan, ct\)' 'boundary receipt runs through the protected collector'
-Match-Required $dependencyRun '_laneState\?\.Observe' 'boundary receipt updates the shared seven-slot ledger'
+Match-Required $dependencyRun '_laneState\?\.Observe' 'boundary receipt updates the shared eight-slot ledger'
 Match-Required $dependencyRun 'afterFacilityCollection.Length > 0' 'boundary receipt must prove facility empty before granting onsite state'
 Match-Required $dependencyRun '_laneState\?\.ConfirmOnsite' 'only the manager confirms same-facility receipt return'
 Require (
@@ -273,7 +273,7 @@ $m1Resolve = [regex]::Match(
     $alterPlan,
     'SaveStage\("재료 해결 · "[\s\S]*?await _supplyResolver\.ResolveAsync\(plan, recipe, supplyWorks, ct\);').Value
 Require (-not [string]::IsNullOrWhiteSpace($m1Resolve)) 'M1 material resolver call stays in registration flow'
-Match-Required $m1Resolve 'int supplyWorks = plan\.FacilityName == "가죽 가공 시설"[\s\S]*?\? Math\.Min\(7, remainingWorks\) : remainingWorks;' 'M1 leather supplies up to seven parent tickets; other facilities retain remaining-work planning'
+Match-Required $m1Resolve 'int supplyWorks = plan\.FacilityName == "가죽 가공 시설"[\s\S]*?\? Math\.Min\(8, remainingWorks\) : remainingWorks;' 'M1 leather supplies up to eight parent tickets; other facilities retain remaining-work planning'
 Match-Forbidden $m1Resolve '_facilityState\?\.InvalidateOnsite' 'M1 cannot revoke onsite merely because materials are missing'
 Match-Required $m1Resolve '실제 필드/타 시설 이탈 전 현장확정 유지' 'M1 defers location changes to confirmed travel'
 Match-Required $alterTests 'M1: material inspection and same-facility resolution without travel retain manager onsite' 'M1 same-site resolution preserves reuse directive'
@@ -390,7 +390,7 @@ Match-Required $alterTests 'reopened facility cannot falsely confirm unchanged' 
 # Mixed-slot receipts are blocked before input unless all jobs are complete;
 # the post-click managed proof requires a fully drained facility queue.
 Match-Required $receiptPolicy 'CanCollectManagedFacility' 'M4 manager can only receive a fully completed facility batch'
-Match-Required $receiptPolicy 'facilityWorks.All\(x => x.IsCompleted\)' 'M4 all seven slots must be done before receive-all'
+Match-Required $receiptPolicy 'facilityWorks.All\(x => x.IsCompleted\)' 'M4 all eight slots must be done before receive-all'
 Match-Required $receiptPolicy 'IsManagedFacilityReceiptConfirmed' 'M4 managed receive requires whole-facility empty queue'
 Match-Required $receiptPolicy 'before > 0 && after == 0' 'M4 rejects partial decreases as mixed-batch receipt success'
 Match-Required $alterPlan 'CanCollectManagedFacility\(works, plan.FacilityName\)' 'M4 manager checks full facility before any receive input'
