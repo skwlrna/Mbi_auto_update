@@ -23,6 +23,15 @@ public sealed class FishingBot : IDisposable
     private bool _noSecondHandledThisRound;
 
     public event Action<string>? StatusChanged;
+    internal FishingHealth Health { get; } = new();
+    private int _compassAttempts;
+    private long _lastRecovery = -10000;
+
+    private static FishingSlot ReadSlot(CapturedFrame frame, MatchResult hook)
+        => FishingRecovery.Identify(frame.Bitmap.Width, frame.Bitmap.Height, frame.Bitmap.GetPixel,
+            hook.Score, hook.Scale, hook.Rect.Left + hook.Rect.Width / 2,
+            hook.Rect.Top + hook.Rect.Height / 2);
+
     public bool IsRunning => _task is { IsCompleted: false };
     public bool InputReady => _input.IsAvailable;
     public string InputName => _input.Name;
@@ -49,6 +58,8 @@ public sealed class FishingBot : IDisposable
             _log.Write("시작 취소: Interception 입력이 준비되지 않음");
             return;
         }
+        Health.Start(Environment.TickCount64);
+        _compassAttempts = 0;
         _cts = new CancellationTokenSource();
         _task = Task.Run(() => RunAsync(_cts.Token));
     }
@@ -93,6 +104,7 @@ public sealed class FishingBot : IDisposable
                 GameWindow? window = WindowLocator.FindAndPrepare(_cfg, _log);
                 if (window is null)
                 {
+                    Health.Begin(FishingPhase.Window, Environment.TickCount64, 10000);
                     Status($"게임 창 대기 · {_cfg.ClientWidth}x{_cfg.ClientHeight} 필요");
                     await Task.Delay(1000, ct);
                     continue;
@@ -103,6 +115,7 @@ public sealed class FishingBot : IDisposable
                 _secondRoundLocked = false;
                 _noSecondHandledThisRound = false;
                 WindowLocator.ActivateForInput(window);
+                Health.Begin(FishingPhase.Ready, Environment.TickCount64, 10000);
                 Status($"시전 아이콘 대기 · {_round}판");
                 bool cast = await WaitReadyAndCast(window, ct);
                 if (!cast) continue;
@@ -168,15 +181,20 @@ public sealed class FishingBot : IDisposable
 
             Rectangle slot = _cfg.HookRoi.ToRectangle();
             var hook = _templates.MatchHook(f.Gray, slot);
-            if (hook.Score >= 0.80 && hook.Scale >= 0.90 && hook.Scale <= 1.10)
+            var observed = ReadSlot(f, hook);
+            if (observed == FishingSlot.Rod ||
+                (observed != FishingSlot.Compass && hook.Score >= .80 && hook.Scale is >= .90 and <= 1.10))
             {
                 hookFrames++;
+                compassRecoveryFrames = 0;
                 compassFrames = 0;
                 if (hookFrames >= 2)
                 {
                     _log.Write($"낚싯대 아이콘 {hook.Score:F3} scale={hook.Scale:F2}, 2프레임 -> Space");
                     WindowLocator.ActivateForInput(window);
                     Status($"낚싯대 인식 {hook.Score:F2} · Space 입력");
+                    ct.ThrowIfCancellationRequested();
+                    _compassAttempts = 0;
                     _input.TapSpace();
                     await Task.Delay(120, ct);
                     return true;
@@ -191,18 +209,21 @@ public sealed class FishingBot : IDisposable
                 bool compassCentered = compass is not null &&
                     Math.Abs((compass.Rect.Left + compass.Rect.Width / 2) - (slot.Left + slot.Width / 2)) <= 60 &&
                     Math.Abs((compass.Rect.Top + compass.Rect.Height / 2) - (slot.Top + slot.Height / 2)) <= 60;
-                bool primaryCompass = compass is not null && compass.Score >= _cfg.CompassThreshold && hook.Score < 0.75;
+                bool primaryCompass = compass is not null && compass.Score >= _cfg.CompassThreshold && compassCentered && hook.Score < .75;
                 bool recoveryCompass = compass is not null && readyWait.ElapsedMilliseconds >= 1000 &&
-                    compass.Score >= 0.28 && hook.Score < 0.70 && compassCentered && compass.Scale >= 0.75 && compass.Scale <= 1.15;
+                    observed == FishingSlot.Compass && hook.Score < .70;
 
                 if (primaryCompass)
                 {
                     compassFrames++;
                     compassRecoveryFrames = 0;
-                    if (compassFrames >= 2 && DateTime.UtcNow - lastCompassTap > TimeSpan.FromMilliseconds(900))
+                    if (_compassAttempts < 3 && Environment.TickCount64 - _lastRecovery >= 1000 && compassFrames >= 2 && DateTime.UtcNow - lastCompassTap > TimeSpan.FromMilliseconds(900))
                     {
                         _log.Write($"나침반 아이콘 {compass.Score:F3} scale={compass.Scale:F2}, 2프레임 -> S");
                         WindowLocator.ActivateForInput(window);
+                        ct.ThrowIfCancellationRequested();
+                        _compassAttempts++;
+                        _lastRecovery = Environment.TickCount64;
                         _input.TapS();
                         lastCompassTap = DateTime.UtcNow;
                         readyWait.Restart();
@@ -213,10 +234,13 @@ public sealed class FishingBot : IDisposable
                 {
                     compassFrames = 0;
                     compassRecoveryFrames++;
-                    if (compassRecoveryFrames >= 6 && DateTime.UtcNow - lastCompassTap > TimeSpan.FromMilliseconds(900))
+                    if (_compassAttempts < 3 && Environment.TickCount64 - _lastRecovery >= 1000 && compassRecoveryFrames >= 6 && DateTime.UtcNow - lastCompassTap > TimeSpan.FromMilliseconds(900))
                     {
                         _log.Write($"나침반 복구 인식 {compass.Score:F3} scale={compass.Scale:F2}, 중앙 6프레임 -> S");
                         WindowLocator.ActivateForInput(window);
+                        ct.ThrowIfCancellationRequested();
+                        _compassAttempts++;
+                        _lastRecovery = Environment.TickCount64;
                         _input.TapS();
                         lastCompassTap = DateTime.UtcNow;
                         readyWait.Restart();
@@ -238,18 +262,11 @@ public sealed class FishingBot : IDisposable
                 _log.Write($"진단 Hook score={hook.Score:F3}, scale={hook.Scale:F2}, rect={hook.Rect.X},{hook.Rect.Y},{hook.Rect.Width},{hook.Rect.Height}; Compass={compassStatus}");
             }
 
-            // Final safety net: stage 1 must never wait forever.
-            // Normal hook/compass recovery keeps priority for 10 seconds.
-            // If unresolved, send one S, clear OCR, return false and let RunAsync start fresh.
-            if (hardReadyWait.ElapsedMilliseconds >= 10000 && hook.Score < _cfg.HookThreshold)
+            // Reacquire the window without sending movement to an unknown screen.
+            if (hardReadyWait.ElapsedMilliseconds >= 10000)
             {
-                string hardCompass = lastCompass is null ? "없음" : $"{lastCompass.Score:F2} x{lastCompass.Scale:F2}";
-                Status("시전 대기 10초 초과 · 초기화 후 재시작");
-                _log.Write($"시전 대기/복구 10초 초과: Hook={hook.Score:F3} x{hook.Scale:F2}; Compass={hardCompass} -> S 복구 후 처음부터 재시작");
-                SaveDebug(f.Bitmap, "stage1_hard_reset_10s");
-                WindowLocator.ActivateForInput(window);
-                _input.TapS();
-                _ocr.ClearSignal();
+                Status("시전 대기 시간 초과 · 게임 창 재확인");
+                _log.Write("시전 대기 10초 경과 · 추가 입력 없이 화면 재확인");
                 await Task.Delay(500, ct);
                 return false;
             }
@@ -261,6 +278,9 @@ public sealed class FishingBot : IDisposable
 
     private async Task<GaugeAnchor?> WaitFirstGauge(GameWindow window, CancellationToken ct)
     {
+        Health.Begin(FishingPhase.Gauge, Environment.TickCount64, _cfg.Stage2TimeoutMs);
+        var evidence = new FishingSlotEvidence();
+        long nextSlotCheck = 2000;
         Status("게이지 1차 감지");
         Stopwatch sw = Stopwatch.StartNew();
         CapturedFrame? last = null;
@@ -277,10 +297,26 @@ public sealed class FishingBot : IDisposable
                 GaugeAnchor? anchor = _templates.DetectGauge(last, _cfg, out MatchResult gaugeMatch);
                 if (anchor is not null)
                 {
+                    _compassAttempts = 0;
+                    Health.Begin(FishingPhase.Drop, Environment.TickCount64, _cfg.Stage3TimeoutMs);
                     FillMeasurement first = TemplateMatcher.MeasureFill(last.Bgr, anchor);
                     _log.Write($"1차 게이지 감지 score={anchor.Score:F3}, scale={anchor.Scale:F2}, bar=({anchor.LeftX},{anchor.CenterY}), len={anchor.Length}, fill={first.Fill}, visible={first.Visible}, empty={(anchor.HasEmptySample ? $"{anchor.EmptyB}/{anchor.EmptyG}/{anchor.EmptyR}" : "none")}");
                     Status($"게이지 인식 · {first.Fill}px / {anchor.Length}px");
                     return anchor;
+                }
+
+                // Gauge always wins. A changed slot only requests a fresh return check.
+                if (sw.ElapsedMilliseconds >= nextSlotCheck)
+                {
+                    nextSlotCheck = sw.ElapsedMilliseconds + 250;
+                    var hook = _templates.MatchHook(last.Gray, _cfg.HookRoi.ToRectangle());
+                    var observed = ReadSlot(last, hook);
+                    if (evidence.Stable(observed, 3) &&
+                        (observed == FishingSlot.Rod || sw.ElapsedMilliseconds >= 5000))
+                    {
+                        _log.Write($"첫 게이지 미표시 · 하단 슬롯 {observed} 연속 확인 → 복귀 재검증");
+                        return null;
+                    }
                 }
 
                 if (DateTime.UtcNow - lastDiagnostic >= TimeSpan.FromSeconds(1))
@@ -440,6 +476,7 @@ public sealed class FishingBot : IDisposable
 
     private async Task<bool> WaitReboundAndHook(GameWindow window, GaugeAnchor anchor, CancellationToken ct)
     {
+        Health.Begin(FishingPhase.Rebound, Environment.TickCount64, _cfg.Stage4TimeoutMs);
         Status("2차 재차오름 감지");
         Stopwatch sw = Stopwatch.StartNew();
         int low = int.MaxValue;
@@ -558,6 +595,7 @@ public sealed class FishingBot : IDisposable
 
     private async Task WaitRoundReturn(GameWindow window, CancellationToken ct, int timeoutMs = 10000)
     {
+        Health.Begin(FishingPhase.Return, Environment.TickCount64, timeoutMs);
         Status("다음 판 준비 대기");
         Stopwatch sw = Stopwatch.StartNew();
         DateTime lastCompassTap = DateTime.MinValue;
@@ -576,9 +614,12 @@ public sealed class FishingBot : IDisposable
 
             Rectangle slot = _cfg.HookRoi.ToRectangle();
             var hook = _templates.MatchHook(f.Gray, slot);
-            if (hook.Score >= 0.80 && hook.Scale >= 0.90 && hook.Scale <= 1.10)
+            var observed = ReadSlot(f, hook);
+            if (observed == FishingSlot.Rod ||
+                (observed != FishingSlot.Compass && hook.Score >= .80 && hook.Scale is >= .90 and <= 1.10))
             {
                 hookFrames++;
+                compassRecoveryFrames = 0;
                 compassFrames = 0;
                 if (hookFrames >= 2)
                 {
@@ -594,18 +635,21 @@ public sealed class FishingBot : IDisposable
                 bool compassCentered = compass is not null &&
                     Math.Abs((compass.Rect.Left + compass.Rect.Width / 2) - (slot.Left + slot.Width / 2)) <= 60 &&
                     Math.Abs((compass.Rect.Top + compass.Rect.Height / 2) - (slot.Top + slot.Height / 2)) <= 60;
-                bool primaryCompass = compass is not null && compass.Score >= _cfg.CompassThreshold && hook.Score < 0.75;
+                bool primaryCompass = compass is not null && compass.Score >= _cfg.CompassThreshold && compassCentered && hook.Score < .75;
                 bool recoveryCompass = compass is not null && sw.ElapsedMilliseconds >= 1000 &&
-                    compass.Score >= 0.28 && hook.Score < 0.70 && compassCentered && compass.Scale >= 0.75 && compass.Scale <= 1.15;
+                    observed == FishingSlot.Compass && hook.Score < .70;
 
                 if (primaryCompass)
                 {
                     compassFrames++;
                     compassRecoveryFrames = 0;
-                    if (compassFrames >= 2 && compassTaps < 3 &&
+                    if (_compassAttempts < 3 && Environment.TickCount64 - _lastRecovery >= 1000 && compassFrames >= 2 && compassTaps < 3 &&
                         DateTime.UtcNow - lastCompassTap > TimeSpan.FromMilliseconds(1000))
                     {
                         WindowLocator.ActivateForInput(window);
+                        ct.ThrowIfCancellationRequested();
+                        _compassAttempts++;
+                        _lastRecovery = Environment.TickCount64;
                         _input.TapS();
                         lastCompassTap = DateTime.UtcNow;
                         compassTaps++;
@@ -617,10 +661,13 @@ public sealed class FishingBot : IDisposable
                 {
                     compassFrames = 0;
                     compassRecoveryFrames++;
-                    if (compassRecoveryFrames >= 6 && compassTaps < 3 &&
+                    if (_compassAttempts < 3 && Environment.TickCount64 - _lastRecovery >= 1000 && compassRecoveryFrames >= 6 && compassTaps < 3 &&
                         DateTime.UtcNow - lastCompassTap > TimeSpan.FromMilliseconds(1000))
                     {
                         WindowLocator.ActivateForInput(window);
+                        ct.ThrowIfCancellationRequested();
+                        _compassAttempts++;
+                        _lastRecovery = Environment.TickCount64;
                         _input.TapS();
                         lastCompassTap = DateTime.UtcNow;
                         compassTaps++;

@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "version": "V3.3.79",
+  "purpose": "fishing_slot_recovery",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "수정하고 배포해",
+  "scope": "낚시 화면 동기화, 복구 및 진행 정지 알림 개선",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true
+}
