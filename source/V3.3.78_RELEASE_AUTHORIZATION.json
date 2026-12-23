@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "version": "V3.3.78",
+  "purpose": "altering_eight_slots",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "수정하고 배포해",
+  "scope": "전 가공소 대기열 및 배치 한도 8칸 적용",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true
+}

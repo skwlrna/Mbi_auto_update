@@ -187,7 +187,7 @@ internal sealed record AlteringProgress(
     internal string Summary(string displayName)
     {
         string next = NextCompletionSeconds.HasValue ? $"{NextCompletionSeconds.Value}초" : "—";
-        return $"{displayName} {ConfirmedQuantity:N0}/{TargetQuantity:N0} · 등록 {QueuedWorks}/{RequiredWorks} · 대기열 {FacilityWorks}/7 · 다음 완료 {next} · {MaterialState}";
+        return $"{displayName} {ConfirmedQuantity:N0}/{TargetQuantity:N0} · 등록 {QueuedWorks}/{RequiredWorks} · 대기열 {FacilityWorks}/8 · 다음 완료 {next} · {MaterialState}";
     }
 }
 

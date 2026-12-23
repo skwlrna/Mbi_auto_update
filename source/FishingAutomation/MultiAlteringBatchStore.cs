@@ -781,7 +781,7 @@ internal sealed class MultiAlteringBatchStore : IDisposable
                     "새 F9 작업 수령에는 사전 대기열 조회가 필수입니다 · 입력 차단");
             var works = (await data.WorksAsync(ct))
                 .Where(w => w.FacilityName == plan.FacilityName).ToArray();
-            if (works.Length == 0 || works.Any(w => !w.IsCompleted) || works.Length > 7)
+            if (works.Length == 0 || works.Any(w => !w.IsCompleted) || works.Length > 8)
                 throw new InvalidOperationException(
                     "시설 전체 완료 대기열을 증명하지 못해 수령 입력 차단");
             var byPlan = new Dictionary<string, int>(StringComparer.Ordinal);

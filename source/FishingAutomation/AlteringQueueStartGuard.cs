@@ -45,7 +45,7 @@ internal static class AlteringQueueStartGuard
                 log?.Invoke(
                     $"[CLI][가공 시작 품목별 진단] {plan.FacilityName} · {plan.DisplayName} · " +
                     $"목표 {plan.TargetQuantity}개 / 총 {plan.RequiredWorks}회 · " +
-                    $"현재 시설 {works.Count(x => x.FacilityName == plan.FacilityName)}/7칸 · " +
+                    $"현재 시설 {works.Count(x => x.FacilityName == plan.FacilityName)}/8칸 · " +
                     singleWorkStatus + " · 신규 게임 입력 없음");
             }
             try
@@ -58,7 +58,7 @@ internal static class AlteringQueueStartGuard
             {
                 string slots = string.Join("; ", plans.Select(x => x.FacilityName)
                     .Distinct(StringComparer.Ordinal).Select(f =>
-                        $"{f} {works.Count(w => w.FacilityName == f)}/7"));
+                        $"{f} {works.Count(w => w.FacilityName == f)}/8"));
                 log?.Invoke(
                     $"[CLI][가공 시작 재검증] queue_full/시설별 슬롯 불일치 · " +
                     $"추가 읽기 전용 확인 {attempt + 1}/2 · {slots} · 입력 없음");
@@ -75,7 +75,7 @@ internal static class AlteringQueueStartGuard
         // No authoritative full lane among the user's selected facilities.
         // A full lane (or real shortage) takes the existing guarded path.
         if (plans.Select(p => p.FacilityName).Distinct(StringComparer.Ordinal)
-            .Any(f => works.Count(w => w.FacilityName == f) == 7))
+            .Any(f => works.Count(w => w.FacilityName == f) == 8))
             return false;
 
         bool sawQueueMask = false;
@@ -104,6 +104,9 @@ internal static class AlteringQueueStartGuard
     {
         ArgumentNullException.ThrowIfNull(plans);
         ArgumentNullException.ThrowIfNull(recipes);
+        if (liveWorks is not null && plans.Any(p =>
+            liveWorks.Count(w => w.FacilityName == p.FacilityName) > 8))
+            throw new InvalidOperationException("선택한 가공소의 대기열이 8칸을 초과했습니다. 다시 조회하세요.");
         foreach (var plan in plans)
         {
             plan.Validate();
@@ -129,13 +132,13 @@ internal static class AlteringQueueStartGuard
                         plans.Select(p => p.FacilityName)
                             .Distinct(StringComparer.Ordinal)
                             .Any(f => liveWorks.Count(w =>
-                                string.Equals(w.FacilityName, f, StringComparison.Ordinal)) == 7);
-                    if (occupied == 7 || fullSelectedLane)
+                                string.Equals(w.FacilityName, f, StringComparison.Ordinal)) == 8);
+                    if (occupied == 8 || fullSelectedLane)
                         continue; // A full selected lane must drain before another lane registers.
                     throw new InvalidOperationException(
                         $"{plan.DisplayName}: CLI Reason=queue_full 이지만 {plan.FacilityName} " +
-                        $"실제 대기열은 {(occupied < 0 ? "조회되지 않음" : $"{occupied}/7칸")}입니다. " +
-                        "선택한 시설에 7칸 가득 찬 대기열 증거가 없어 입력 없이 안전 정지합니다.");
+                        $"실제 대기열은 {(occupied < 0 ? "조회되지 않음" : $"{occupied}/8칸")}입니다. " +
+                        "선택한 시설에 8칸 가득 찬 대기열 증거가 없어 입력 없이 안전 정지합니다.");
                 }
                 throw new InvalidOperationException(
                     $"{plan.DisplayName}: CLI가 현재 가공 불가로 응답하여 F9 시작을 보류합니다. " +

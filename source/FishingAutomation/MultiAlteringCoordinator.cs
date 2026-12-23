@@ -1,15 +1,15 @@
 namespace FishingAutomation;
 
 /// <summary>
-/// Batch scheduler for multi-altering. Each facility is an independent seven-slot
+/// Batch scheduler for multi-altering. Each facility is an independent eight-slot
 /// lane. Different facilities run in parallel, while plans that share one facility
-/// are completed in user order, one recipe at a time, using up to seven slots.
+/// are completed in user order, one recipe at a time, using up to eight slots.
 /// The whole current lane must complete before receipt; independent facilities
 /// remain parallel. Existing pre-F9 works are not cancelled.
 /// </summary>
 // A coordinator-scoped watchdog survives RunBatchAsync boundaries. Each
 // facility is tracked independently, so healthy progress elsewhere cannot
-// hide a stalled seven-slot lane. Read-only CLI observations never authorize
+// hide a stalled eight-slot lane. Read-only CLI observations never authorize
 // new screen input, receipt or a facility move.
 // A read-only diagnostic for selected facilities left empty while another
 // lane's full queue masks the recipe. Never registers, collects, or moves.
@@ -299,7 +299,7 @@ internal sealed class MultiAlteringLaneDeferralTracker
              now - last.LastReportedAt.Value < ReminderInterval)) return null;
         _blocked[facility] = last with { LastReportedAt = now };
         return $"[다중가공][시설 누락 감시] {facility} · {recipe} · " +
-            $"시설 작업 0/7 · 대기 {Math.Max(0, (now - last.Since).TotalSeconds):0}초 · " +
+            $"시설 작업 0/8 · 대기 {Math.Max(0, (now - last.Since).TotalSeconds):0}초 · " +
             $"타 시설 포화 {otherFullFacilities}개 · CLI Reason={reason} · " +
             "재료 목록 미확정 · 읽기 전용 재조회 지속 · 임의 클릭/모두 받기 금지 · " +
             (last.LastReportedAt.HasValue ? "장시간 보류 재알림" : "최초 보류 경고");
@@ -399,7 +399,7 @@ internal sealed class MultiAlteringWaitWatchdog
 
     // The CLI exposes no stable work IDs. Compare sorted recipe/status shapes
     // and the lowest in-progress countdown; a decreasing countdown is real
-    // evidence of progress even if the queue count remains seven.
+    // evidence of progress even if the queue count remains eight.
     internal void Observe(string facility, IReadOnlyList<AlteringWork> works, bool deferTimeout = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(facility);
@@ -506,7 +506,7 @@ internal sealed class MultiAlteringFacilityEfficiencyTracker
         if (works.Count > 0 && works.All(x => x.IsCompleted))
             return "completed_batch";
         if (works.Count == 0) return "empty";
-        if (initialVacancy && works.Count < 7) return "initial_vacancy";
+        if (initialVacancy && works.Count < 8) return "initial_vacancy";
         return "running_or_partial";
     }
 
@@ -525,7 +525,7 @@ internal sealed class MultiAlteringFacilityEfficiencyTracker
         else entry.RunningPasses++;
     }
 
-    // Reordering only independent facilities. All original CLI/onsite/7-slot/
+    // Reordering only independent facilities. All original CLI/onsite/8-slot/
     // F05 input fences remain in the exact same per-facility execution block.
     // Collectable complete queues before idle ones can free an occupied lane.
     // Within a readiness class older unserved lanes go first (stable tie-break).
@@ -721,7 +721,7 @@ internal sealed class MultiAlteringCoordinator
         string? lastOptimizedOrder = null;
         // Only the explicit new-F9 mode gets one initial pass into vacant
         // slots already occupied by old game jobs. Ordinary batching is unchanged.
-        // Avoid filling a first empty facility to 7/7 before other independent
+        // Avoid filling a first empty facility to 8/8 before other independent
         // facilities get even one verified registration. A global CLI queue_full
         // can mask still-empty medicine/food recipes after the first lane fills.
         // This affects first-start ordering only; no receipt or input guard changes.
@@ -802,7 +802,7 @@ internal sealed class MultiAlteringCoordinator
             $"[다중가공] 시설별 품목 순차 배치 계획 확정 · {plans.Count}종 / {orderedFacilities.Length}시설 · " +
             string.Join(" → ", plans.Select(x => $"{x.DisplayName} {x.TargetQuantity}개")));
         Log?.Invoke(
-            "[다중가공] 운용 방식 · 시설별 최대 7칸 · 같은 시설 여러 품목은 앞 품목 완료 후 다음 품목 · " +
+            "[다중가공] 운용 방식 · 시설별 최대 8칸 · 같은 시설 여러 품목은 앞 품목 완료 후 다음 품목 · " +
             "한 칸 완료마다 이동하지 않음 · 현재 배치 전체 완료 후 묶음 수령/재충전");
 
         var stalledFacilities = new Dictionary<string, InvalidOperationException>(StringComparer.Ordinal);
@@ -925,7 +925,7 @@ internal sealed class MultiAlteringCoordinator
                     }
                     catch (IntermediateFacilityBusyException stillBusy)
                     {
-                        // A confirmed child re-fill may queue another 7-slot
+                        // A confirmed child re-fill may queue another 8-slot
                         // batch. Keep the parent deferred; do not mistake that
                         // fresh child registration for the parent input.
                         waitingForDependency[facility] = stillBusy.FacilityName;
@@ -998,7 +998,7 @@ internal sealed class MultiAlteringCoordinator
                 if (PendingCount(facility) == 0) continue;
                 var current = works.Where(x => x.FacilityName == facility).ToArray();
                 Efficiency.Observe(facility, current, held.ContainsKey(facility),
-                    startupVacancies.Contains(facility) && current.Length is > 0 and < 7,
+                    startupVacancies.Contains(facility) && current.Length is > 0 and < 8,
                     readQuarantined: ReadQuarantine.HasUnverified(facility));
             }
             var facilityOrder = Efficiency.Order(orderedFacilities,
@@ -1131,7 +1131,7 @@ internal sealed class MultiAlteringCoordinator
                     facilityWorks.Length == 0 ||
                     facilityWorks.All(x => x.IsCompleted);
                 bool initialVacancy = startupVacancies.Contains(facility) &&
-                    facilityWorks.Length is > 0 and < 7;
+                    facilityWorks.Length is > 0 and < 8;
                 bool resumeSeed = seedFill.Contains(facility) && facilityWorks.Length == 1 &&
                     facilityWorks.All(x => !x.IsCompleted);
                 if (!laneReady && !initialVacancy && !resumeSeed)
@@ -1142,7 +1142,7 @@ internal sealed class MultiAlteringCoordinator
                 }
 
                 // The first F9 CLI snapshot may report global queue_full just
-                // because an unrelated facility has seven works. It is NOT a
+                // because an unrelated facility has eight works. It is NOT a
                 // lifetime embargo on an otherwise independent food/medicine
                 // lane: re-query the currently selected recipe while slots are
                 // available. Only affirmative live evidence may lift the mask.
@@ -1151,10 +1151,10 @@ internal sealed class MultiAlteringCoordinator
                 // and live works before each actual UI operation.
                 int otherFullLanes = orderedFacilities.Count(other =>
                     !string.Equals(other, facility, StringComparison.Ordinal) &&
-                    works.Count(w => w.FacilityName == other) == 7);
+                    works.Count(w => w.FacilityName == other) == 8);
                 bool anotherFullLane = otherFullLanes > 0;
                 if (_deferOtherLanesWhileQueueFull &&
-                    facilityWorks.Length < 7 && anotherFullLane)
+                    facilityWorks.Length < 8 && anotherFullLane)
                 {
                     if (readRecipes is null)
                         continue; // Legacy callers cannot prove independent readiness.
@@ -1187,7 +1187,7 @@ internal sealed class MultiAlteringCoordinator
                             Log?.Invoke(
                                 $"[다중가공] 독립 시설 보류 · {nextPlan.DisplayName} · " +
                                 $"현재 CLI Reason={refusal} · 부족 재료 증거 없음 · " +
-                                $"해당 시설 {facilityWorks.Length}/7칸, 타 시설 7/7칸 · " +
+                                $"해당 시설 {facilityWorks.Length}/8칸, 타 시설 8/8칸 · " +
                                 "다음 대기 주기에 실제 제법 재조회 · 무확인 등록 클릭 금지");
                         }
                         globalQueueUnblocked.Remove(facility);
@@ -1206,22 +1206,22 @@ internal sealed class MultiAlteringCoordinator
                         Log?.Invoke(
                             $"[다중가공] 독립 시설 진행 승인 · {nextPlan.DisplayName} · " +
                             $"CLI {(currentRecipe.Alterable ? "가공 가능" : "구체적 부족 재료 있음")} · " +
-                            $"해당 시설 {facilityWorks.Length}/7칸 · " +
+                            $"해당 시설 {facilityWorks.Length}/8칸 · " +
                             "기존 화면·재료·등록 안전 검증 유지");
                 }
 
                 if (!(_deferOtherLanesWhileQueueFull &&
-                    facilityWorks.Length < 7 && anotherFullLane))
+                    facilityWorks.Length < 8 && anotherFullLane))
                 {
                     deferrals.Reset(facility);
                     Bottlenecks.ClearQueueBlock(facility);
                 }
 
                 if (resumeSeed)
-                    Log?.Invoke($"[다중가공] {facility} 첫 등록 확인 · 남은 {7 - facilityWorks.Length}칸 추가 등록 점검");
+                    Log?.Invoke($"[다중가공] {facility} 첫 등록 확인 · 남은 {8 - facilityWorks.Length}칸 추가 등록 점검");
                 else if (initialVacancy)
                     Log?.Invoke($"[다중가공] {facility.Replace(" 시설", "")} " +
-                        $"기존 작업 그대로 · 빈 {7 - facilityWorks.Length}칸에 새 F9 등록");
+                        $"기존 작업 그대로 · 빈 {8 - facilityWorks.Length}칸에 새 F9 등록");
                 else if (facilityWorks.Length > 0)
                     Log?.Invoke(
                         $"[다중가공] {facility.Replace(" 시설", "")} 배치 완료 · " +
@@ -1248,7 +1248,7 @@ internal sealed class MultiAlteringCoordinator
                     bool completedLaneNeedsCollection =
                         facilityWorks.Length > 0 &&
                         facilityWorks.All(x => x.IsCompleted);
-                    // A fast item may complete while the 7-slot mixed lane is
+                    // A fast item may complete while the 8-slot mixed lane is
                     // still being seeded. Do not call an Automation whose entry
                     // could attempt a prohibited partial "collect all". Leave the
                     // running slots intact and revisit at the full batch boundary.
@@ -1259,7 +1259,7 @@ internal sealed class MultiAlteringCoordinator
                                     "수령/추가 등록 보류 · 시설 전체 완료까지 다른 시설로 양보");
                         break;
                     }
-                    if (facilityWorks.Length >= 7 && !completedLaneNeedsCollection)
+                    if (facilityWorks.Length >= 8 && !completedLaneNeedsCollection)
                         break;
 
                     int pendingBefore = PendingCount(facility);
@@ -1360,7 +1360,7 @@ internal sealed class MultiAlteringCoordinator
                         // another facility; no speculative receipt or replay.
                         var afterYield = await readWorks(ct);
                         // Rice and soaked-rice share the SAME food facility.
-                        // The child may now own its seven-slot queue. We may
+                        // The child may now own its eight-slot queue. We may
                         // OBSERVE that queue, but must never assert MAIN input
                         // access until the suspended child has been received
                         // and released by the exact dependency callback.
@@ -1520,7 +1520,7 @@ internal sealed class MultiAlteringCoordinator
                             plan.RequiredWorks > 1)
                             seedFill.Add(facility);
                         Log?.Invoke($"[다중가공] 초기 독립 시설 분산 · {facility} 첫 처리 확인 · " +
-                            "다른 빈 시설에 우선 처리권 양도 · 이후 7칸 묶음 정책 유지");
+                            "다른 빈 시설에 우선 처리권 양도 · 이후 8칸 묶음 정책 유지");
                         break;
                     }
                 }
@@ -1541,7 +1541,7 @@ internal sealed class MultiAlteringCoordinator
                         ? ""
                         : $" · 소유권 {_laneState.Describe(facility)}";
                     Log?.Invoke(
-                        $"[다중가공] {facility.Replace(" 시설", "")} 현재 배치 {facilityWorks.Length}/7 · {composition}{ownership}");
+                        $"[다중가공] {facility.Replace(" 시설", "")} 현재 배치 {facilityWorks.Length}/8 · {composition}{ownership}");
                 }
             }
 

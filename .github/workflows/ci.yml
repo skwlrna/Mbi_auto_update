@@ -1001,7 +1001,7 @@ jobs:
               $screen -notmatch '완료창 닫기 Space 2차 입력 완료 · 추가 재시도 없음' -or
               $screen -notmatch 'Space 2회 입력 후에도 그대로 남아 있어 추가 입력 없이 정지' -or
               $screen -match '결과창 인식 생략 · 다음 가공 진입에서 화면 재검증') { throw 'receipt result verified close/retry-and-return gate missing' }
-          # M4: mixed seven-slot receive-all is a FACILITY-wide action.
+          # M4: mixed eight-slot receive-all is a FACILITY-wide action.
           # Reject partially complete managed queues before any UI input and
           # require zero jobs after the one receive. Single mode retains its
           # historical lower-risk count-decrease check.
@@ -1016,7 +1016,7 @@ jobs:
               $receiptPolicy -notmatch 'IsManagedFacilityReceiptConfirmed' -or
               $receiptPolicy -notmatch 'before > 0 && after == 0' -or
               $m4Collect -notmatch 'CanCollectManagedFacility\(works, plan.FacilityName\)' -or
-              $m4Collect -notmatch '일부만 완료된 7칸 배치' -or
+              $m4Collect -notmatch '일부만 완료된 8칸 배치' -or
               $m4Collect -notmatch 'IsManagedFacilityReceiptConfirmed' -or
               $m4Collect -notmatch '시설 전체 대기열 0건' -or
               $m4Collect -notmatch 'if \(_facilityState is not null\)' -or
@@ -1063,7 +1063,7 @@ jobs:
           if ($session -notmatch 'LastObservedOutputQuantity') { throw 'last observed output checkpoint missing from resume state' }
           if ($session -notmatch 'CreditedInternalConsumptionQuantity') { throw 'internal material consumption credit missing from resume state' }
           if ($session -notmatch 'MatchesPlan' -or $session -notmatch 'MatchesIdentity') { throw 'resume plan/identity validation missing' }
-          if ($session -notmatch 'AlteringProgress' -or $session -notmatch '대기열.*7' -or $session -notmatch '다음 완료') { throw 'one-line altering progress summary missing' }
+          if ($session -notmatch 'AlteringProgress' -or $session -notmatch '대기열.*8' -or $session -notmatch '다음 완료') { throw 'one-line altering progress summary missing' }
           if ($session -notmatch 'AlteringMaterialEstimate' -or $session -notmatch '전체 재료표는 CLI가 부족 항목만 제공') { throw 'honest material estimate preview missing' }
 
           $queueCheckpoint = [regex]::Match($altering, 'int previous = Matching\(works, plan\)\.Count\(\);[\s\S]*?QueuedWorks\+\+;[\s\S]*?SaveConfirmedRegistration\(\);').Value
@@ -1116,7 +1116,7 @@ jobs:
           if ($productionUi -notmatch 'class QuantityTextBox : TextBox') { throw 'plain target quantity input missing' }
           if ($productionPage -notmatch 'Quantity = new QuantityTextBox' -or $productionPage -match 'ArrowlessNumericUpDown|UpDownButtons') { throw 'gathering and altering must use the artifact-free quantity text input' }
           if ($productionPage -match 'AddRow\(form, 4, "가공 시설", Facility\)') { throw 'old altering facility dropdown returned to visible UI' }
-          if ($altering -notmatch 'int freeSlots = Math\.Max\(0, 7 - facilityCount\)') { throw 'seven-slot free-capacity calculation missing' }
+          if ($altering -notmatch 'int freeSlots = Math\.Max\(0, 8 - facilityCount\)') { throw 'eight-slot free-capacity calculation missing' }
           if ($altering -notmatch 'int batchGoal = Math\.Min\(freeSlots, plan\.RequiredWorks - QueuedWorks\)') { throw 'batch size must be capped by free slots and remaining works' }
           if ($altering -notmatch 'while \(queuedThisBatch < batchGoal') { throw 'verified batch registration loop missing' }
           if ($altering -notmatch '일괄 등록 시작' -or $altering -notmatch '일괄 등록 완료') { throw 'batch registration diagnostics missing' }
@@ -1446,7 +1446,7 @@ jobs:
              $status -notmatch '남은시간\(예상\)') { throw 'full-plan altering ETA status missing' }
           if($multiAlterMain -notmatch 'RunBatchAsync\(' -or
              $multiAlterMain -notmatch 'slotBudget' -or
-             $multiAlterMain -notmatch '시설별 최대 7칸 독립 병렬 운용' -or
+             $multiAlterMain -notmatch '시설별 최대 8칸 독립 병렬 운용' -or
              $multiAlterMain -match 'StartAlteringAsync\(plan, batchChild: true\)') { throw 'multi-altering runtime must use batch-yield engine instead of full sequential child runs' }
           if($multiAlterMain -notmatch 'new MultiAlteringDependencyScheduler' -or
              $multiAlterMain -notmatch 'dependencyScheduler: dependencyScheduler') { throw 'multi-altering intermediate dependency scheduler wiring missing' }
@@ -1455,7 +1455,7 @@ jobs:
           if($dependencyScheduler -notmatch 'new MultiAlteringCoordinator' -or
              $dependencyScheduler -notmatch 'CollectReadyBatchAsync' -or
              $dependencyScheduler -notmatch 'facilityWorks\.All\(x => x\.IsCompleted\)' -or
-             $dependencyScheduler -notmatch '배치 전체 완료 전 이동 없음') { throw 'intermediate processing must share whole-facility seven-slot scheduling' }
+             $dependencyScheduler -notmatch '배치 전체 완료 전 이동 없음') { throw 'intermediate processing must share whole-facility eight-slot scheduling' }
           # H4: a dependency-boundary receipt may authorize same-facility
           # reuse only after the existing batch is received, the shared lane has
           # observed the CLI shrink, and the facility queue is proven empty.
@@ -1868,7 +1868,7 @@ jobs:
               $alteringPlan,
               'SaveStage\("재료 해결 · "[\s\S]*?await _supplyResolver\.ResolveAsync\(plan, recipe, supplyWorks, ct\);').Value
           if ([string]::IsNullOrWhiteSpace($materialEntry) -or
-              $materialEntry -notmatch 'int supplyWorks = plan\.FacilityName == "가죽 가공 시설"[\s\S]*?\? Math\.Min\(7, remainingWorks\) : remainingWorks;' -or
+              $materialEntry -notmatch 'int supplyWorks = plan\.FacilityName == "가죽 가공 시설"[\s\S]*?\? Math\.Min\(8, remainingWorks\) : remainingWorks;' -or
               $materialEntry -match '_facilityState\?\.InvalidateOnsite' -or
               $materialEntry -notmatch '실제 필드/타 시설 이탈 전 현장확정 유지' -or
               $alterTests -notmatch 'M1: material inspection and same-facility resolution without travel retain manager onsite' -or

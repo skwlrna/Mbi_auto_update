@@ -86,7 +86,7 @@ internal static class MultiAlteringTelegramStatus
                 lines.Add($"  재료/진행: {Short(item.MaterialState, 85)}");
             // A selected facility can be empty while global CLI queue_full
             // masks its recipe. This is observation only: NEVER infer that
-            // a 0/7 queue authorizes game input or a recipe is craftable.
+            // a 0/8 queue authorizes game input or a recipe is craftable.
             if (liveRecipes is not null)
             {
                 var named = liveRecipes.Where(r => r.DisplayName == item.DisplayName).ToArray();
@@ -131,7 +131,7 @@ internal static class MultiAlteringTelegramStatus
                 int done = works.Count(x => x.IsCompleted);
                 int active = works.Count(x => x.State == "InProgress");
                 int waiting = works.Length - done - active;
-                lines.Add($"🏭 {facility.Replace(" 시설", "")}: 사용 {works.Length}/7칸 · 완료 {done} · 진행 {active} · 대기 {waiting}");
+                lines.Add($"🏭 {facility.Replace(" 시설", "")}: 사용 {works.Length}/8칸 · 완료 {done} · 진행 {active} · 대기 {waiting}");
 
                 if (works.Length == 0)
                 {

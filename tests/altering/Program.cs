@@ -1286,30 +1286,38 @@ Check(changedYieldError.Contains("등록 당시와 달라져", StringComparison.
  }
 
 // 2026-10-15 18:57 live CLI log: ALL 91 recipes were reported
-// Alterable=false, Reason=queue_full. Existing seven-slot queues must be
+// Alterable=false, Reason=queue_full. Existing eight-slot queues must be
 // managed by the old wait -> verified receipt -> refill engine, not rejected.
 var fullLaneRecipe = deferredRecipe with { Reason = "queue_full" };
-var fullLane = Enumerable.Range(0, 7)
+var fullLane = Enumerable.Range(0, 8)
     .Select(i => new AlteringWork("이전 목재 작업", deferredPlan.FacilityName,
         i == 0 ? "Completed" : "InProgress", i == 0, i == 0 ? 0 : 120L))
     .ToArray();
 AlteringQueueStartGuard.EnsureStartable(
     new[] { deferredPlan }, new[] { fullLaneRecipe }, fullLane);
-Check(true, "F9 accepts queue_full with exactly seven observed works for existing wait/receipt/refill");
+Check(true, "F9 accepts queue_full with exactly eight observed works for existing wait/receipt/refill");
 AlteringQueueStartGuard.EnsureStartable(
     new[] { deferredPlan }, new[] { fullLaneRecipe },
     fullLane.Select(x => x with { State = "Completed", IsCompleted = true,
         RemainingSeconds = 0 }).ToArray());
-Check(true, "F9 accepts queue_full with seven finished works for guarded receipt first");
+Check(true, "F9 accepts queue_full with eight finished works for guarded receipt first");
 string disputedSlots = "";
 try
 {
     AlteringQueueStartGuard.EnsureStartable(
-        new[] { deferredPlan }, new[] { fullLaneRecipe }, fullLane.Take(6).ToArray());
+        new[] { deferredPlan }, new[] { fullLaneRecipe }, fullLane.Take(7).ToArray());
 }
 catch (InvalidOperationException ex) { disputedSlots = ex.Message; }
-Check(disputedSlots.Contains("6/7칸", StringComparison.Ordinal),
-    "F9 rejects contradictory queue_full for a six-slot facility instead of guessing");
+Check(disputedSlots.Contains("7/8칸", StringComparison.Ordinal),
+    "F9 rejects contradictory queue_full for a seven-slot facility instead of guessing");
+bool overCapacityRejected = false;
+try
+{
+    AlteringQueueStartGuard.EnsureStartable(new[] { deferredPlan }, new[] { fullLaneRecipe },
+        fullLane.Append(fullLane[0]).ToArray());
+}
+catch (InvalidOperationException ex) { overCapacityRejected = ex.Message.Contains("8칸을 초과"); }
+Check(overCapacityRejected, "F9 rejects nine works before input");
 string missingSlotEvidence = "";
 try
 {
@@ -1323,7 +1331,7 @@ Check(missingSlotEvidence.Contains("조회되지 않음", StringComparison.Ordin
 var otherFacilityPlan = new AlteringPlan("금속 가공 시설", "철괴", 9, 3, false);
 var otherFacilityRecipe = new AlteringRecipe("철괴", false, 3, "queue_full",
     Array.Empty<AlteringIngredient>(), "금속 가공 시설");
-// Live CLI reports queue_full for *every* recipe while one 7-slot lane is full.
+// Live CLI reports queue_full for *every* recipe while one 8-slot lane is full.
 // Readiness preflight must allow the selected full lane to drain, without
 // authorizing registration into the other empty lane before the full one clears.
 AlteringQueueStartGuard.EnsureStartable(
@@ -1354,10 +1362,10 @@ using (var cancelAfterWait = new CancellationTokenSource())
     catch (OperationCanceledException) when (cancelAfterWait.IsCancellationRequested) { }
 }
 Check(unexpectedSecondaryRegistration == 0,
-    "global queue_full waits for selected old seven-slot lane without attempting new registration at another facility");
+    "global queue_full waits for selected old eight-slot lane without attempting new registration at another facility");
 
 // V3.2.96: new F9 runs seed independent vacant facilities before one lane
-// fills seven slots and masks other recipes behind global queue_full.
+// fills eight slots and masks other recipes behind global queue_full.
 var initialSeedWood = new AlteringPlan("목재 가공 시설", "상급 목재", 9, 3, false);
 var initialSeedMedicine = new AlteringPlan("약품 가공 시설", "산뜻 버섯 진액", 10, 5, false);
 var seededWorks = new List<AlteringWork>();
@@ -1401,7 +1409,7 @@ Check(seededAttempts.SequenceEqual(new[] {
           initialSeedWood.FacilityName, initialSeedMedicine.FacilityName }) &&
       seededWorks.Count == 1 &&
       seededLaneState.Snapshot(initialSeedWood.FacilityName).MainRegisteredWorks == 1,
-    "F9 initial lane spread gives medicine a turn before filling seven wood jobs");
+    "F9 initial lane spread gives medicine a turn before filling eight wood jobs");
 
 {
     var wood73 = initialSeedWood with { TargetQuantity = 400, ProducedPerWork = 50 };
@@ -1430,9 +1438,9 @@ Check(seededAttempts.SequenceEqual(new[] {
     }
     catch (OperationCanceledException) when (cancel73.IsCancellationRequested) { }
     Check(calls73.Take(2).Distinct().Count() == 2 &&
-          live73.Count(x => x.FacilityName == wood73.FacilityName) == 7 &&
+          live73.Count(x => x.FacilityName == wood73.FacilityName) == 8 &&
           live73.Count(x => x.FacilityName == med73.FacilityName) == 2,
-          "F9 spread then fill seven verified slots, respecting smaller goals before idle");
+          "F9 spread then fill eight verified slots, respecting smaller goals before idle");
 }
 
 // V3.2.96: an existing full intermediate facility must not trap the sole F9
@@ -1440,7 +1448,7 @@ Check(seededAttempts.SequenceEqual(new[] {
 // is still given its guarded manager turn.
 var independentMedicinePlan = new AlteringPlan("약품 가공 시설", "산뜻 버섯 진액", 10, 5, false);
 var waitingRicePlan = new AlteringPlan("식재료 가공 시설", "밥", 9, 3, false);
-var busyIntermediateWorks = Enumerable.Range(0, 7).Select(_ =>
+var busyIntermediateWorks = Enumerable.Range(0, 8).Select(_ =>
     new AlteringWork("물에 불린 쌀", "식재료 가공 시설",
         "InProgress", false, 240L)).ToArray();
 int waitingParentTurns = 0, medicineTurns = 0;
@@ -1477,7 +1485,7 @@ using (var stopAfterIndependentLane = new CancellationTokenSource())
 }
 
 // V3.2.96: rice and its child share the SAME food facility. Even when
-// all seven child tickets have finished, main may not enter until the exact
+// all eight child tickets have finished, main may not enter until the exact
 // dependency was collected and its retained lease released.
 var sameLaneRice = new AlteringPlan("식재료 가공 시설", "밥", 9, 3, false);
 var sameLaneRiceChild = new AlteringPlan("식재료 가공 시설", "물에 불린 쌀", 21, 3, false);
@@ -1499,8 +1507,8 @@ using (var finishSameLane = new CancellationTokenSource())
                     sameLaneState.AcquireIntermediate(
                         sameLaneRiceChild.FacilityName, Array.Empty<AlteringWork>(), sameLaneOwner);
                     sameLaneState.NoteRegistration(
-                        sameLaneRiceChild, FacilityLaneOwner.Intermediate, 7);
-                    sameLaneJobs.AddRange(Enumerable.Range(0, 7).Select(_ =>
+                        sameLaneRiceChild, FacilityLaneOwner.Intermediate, 8);
+                    sameLaneJobs.AddRange(Enumerable.Range(0, 8).Select(_ =>
                         new AlteringWork("물에 불린 쌀", sameLaneRice.FacilityName,
                             "InProgress", false, 200)));
                     throw new IntermediateFacilityBusyException(sameLaneRice.FacilityName);
@@ -1516,7 +1524,7 @@ using (var finishSameLane = new CancellationTokenSource())
             _ => Task.FromResult<IReadOnlyList<AlteringWork>>(sameLaneJobs.ToArray()),
             (_, token) =>
             {
-                if (sameLaneJobs.Count == 7 && !sameLaneChildCompleted)
+                if (sameLaneJobs.Count == 8 && !sameLaneChildCompleted)
                 {
                     sameLaneChildCompleted = true;
                     for (int i = 0; i < sameLaneJobs.Count; i++)
@@ -1545,17 +1553,17 @@ using (var finishSameLane = new CancellationTokenSource())
 Check(sameLaneMainTurns == 1 &&
       sameLaneChildReceipts == 1 && !sameLaneBeforeResumptionBlocked &&
       !sameLaneState.Snapshot(sameLaneRice.FacilityName).IntermediateLease &&
-      sameLaneState.Snapshot(sameLaneRice.FacilityName).IntermediateRegisteredWorks == 7,
-    "F9 rice parent resumes only after same-lane child seven-ticket guarded receipt and ownership return");
+      sameLaneState.Snapshot(sameLaneRice.FacilityName).IntermediateRegisteredWorks == 8,
+    "F9 rice parent resumes only after same-lane child eight-ticket guarded receipt and ownership return");
 
-// 2026-10-18 live log: metal and cloth both 7/7 while food is not
+// 2026-10-18 live log: metal and cloth both 8/8 while food is not
 // filled. The old startup queue_full flag permanently skipped the food
 // facility despite positive fresh readiness; 43+ minutes of wait logs ensued.
 // A live CLI positive result must permit this independent lane to reach the
 // normal receipt/material/registration gates, never bypass those gates.
 var clothPlan = new AlteringPlan("옷감 가공 시설", "상급 옷감", 9, 3, false);
 var foodPlan = new AlteringPlan("식재료 가공 시설", "밥", 9, 3, false);
-var clothFull = Enumerable.Range(0, 7).Select(_ =>
+var clothFull = Enumerable.Range(0, 8).Select(_ =>
     new AlteringWork("상급 옷감", clothPlan.FacilityName, "InProgress", false, 7200L)).ToArray();
 var foodOldCompleted = new AlteringWork(
     "기존 음식", foodPlan.FacilityName, "Completed", true, 0);
@@ -2024,7 +2032,7 @@ string partialTelegram = MultiAlteringTelegramStatus.Format(
     telegramSnapshot, partiallyReady, telegramNow, null);
 Check(partialTelegram.Contains("목재+: 0/100개") &&
       partialTelegram.Contains("등록 7/34회") &&
-      partialTelegram.Contains("사용 7/7칸") &&
+      partialTelegram.Contains("사용 7/8칸") &&
       partialTelegram.Contains("완료 3 · 진행 4") &&
       partialTelegram.Contains("일부 완료, 시설 전체 완료 전 수령 보류") &&
       partialTelegram.Contains("2분 15초") &&
@@ -2057,7 +2065,7 @@ string unavailableTelegram = MultiAlteringTelegramStatus.Format(
     telegramSnapshot, null, telegramNow, "CLI 응답 시간 초과");
 Check(unavailableTelegram.Contains("실시간 조회 불가") &&
       unavailableTelegram.Contains("작업 0건으로 취급하지 않음") &&
-      !unavailableTelegram.Contains("사용 0/7칸"),
+      !unavailableTelegram.Contains("사용 0/8칸"),
     "Telegram CLI query failure stays unknown instead of fabricating zero active works");
 
 Check(AlteringText.UniqueOcrAlias("강철괴", new[]{"강철괴", "합금강괴"}) == "강철과", "specific OCR alias is catalog checked");
@@ -3106,7 +3114,7 @@ Check(success.Automation.QueuedWorks == 34 &&
       success.Automation.ConfirmedRegistrationsThisRun == 34 &&
       success.World.QueueCalls == 34,
     "one registration per required work and ownership counts only confirmed inputs");
-Check(success.World.Owned == 102 && success.World.MaxQueue <= 7, "full queue waits and all results collected");
+Check(success.World.Owned == 102 && success.World.MaxQueue <= 8, "full queue waits and all results collected");
 Check(success.Automation.ReservedWings == 0, "successful altering reserves zero Spirit Wings");
 success = await Run(plan with { DisplayName = "철괴(광석)", TargetQuantity = 2 });
 Check(success.World.Owned == 3, "qualified recipe work and inventory verification");
@@ -3121,7 +3129,7 @@ Check(success.World.QueueCalls == 4 && success.World.Owned == 33 && success.Worl
 success = await Run(plan with { TargetQuantity = 4 }, w => { w.AddPending(); w.AddCompleted(3); w.Bonus=2; });
 Check(success.World.QueueCalls == 2 && success.World.Owned == 20, "mixed completed and pending jobs with critical rewards excluded from new target");
 var waiting = new FakeWorld(plan) { Freeze = true };
-for (int i = 0; i < 7; i++) waiting.AddPending(waitingOnly: i > 0);
+for (int i = 0; i < 8; i++) waiting.AddPending(waitingOnly: i > 0);
 using(var cts = new CancellationTokenSource())
 {
     var waitingAuto = new AlteringAutomation(waiting, waiting, (_, token) => { cts.Cancel(); token.ThrowIfCancellationRequested(); return Task.CompletedTask; }, 2);
@@ -3129,7 +3137,7 @@ using(var cts = new CancellationTokenSource())
     catch(OperationCanceledException) { Check(waiting.QueueCalls == 0 && waitingAuto.ReservedWings == 0, "stop during full existing-work wait never spends currency"); }
 }
 var stalled = new FakeWorld(plan) { Freeze = true };
-for (int i = 0; i < 7; i++) stalled.AddPending(waitingOnly:true);
+for (int i = 0; i < 8; i++) stalled.AddPending(waitingOnly:true);
 try { await new AlteringAutomation(stalled, stalled, (_,_) => Task.CompletedTask, 2).RunAsync(plan, default); throw new Exception("stalled full existing queue ignored"); }
 catch(InvalidOperationException) { Check(stalled.QueueCalls == 0, "stalled full existing queue stops without paid input"); }
 var missing = new FakeWorld(plan) { Available = false };
@@ -3286,7 +3294,7 @@ foreach (var scenario in new[] { (Full: true, Reject: false), (Full: false, Reje
     bool full = scenario.Full;
     var queueWorld = new RecursiveProductionWorld { MaskQueueFull = true, RejectReceipt = scenario.Reject };
     if (full)
-        for (int i = 0; i < 7; i++)
+        for (int i = 0; i < 8; i++)
             queueWorld.AddExternalWork("철괴(철 광석)", "금속 가공 시설", "Processing", false, 5);
     int waits = 0;
     var queueResolver = new RecursiveAlteringSupplyResolver(queueWorld, queueWorld, queueWorld, queueWorld,
@@ -3368,9 +3376,9 @@ var fiveHundredAuto = new AlteringAutomation(
 var first500RawBatch = await fiveHundredAuto.RunBatchAsync(
     fiveHundredPlan, 1, default);
 Check(first500RawBatch == AlteringRunResult.BatchQueued &&
-      fiveHundredHides.Queued.Count(x => x == "가죽") == 7 &&
+      fiveHundredHides.Queued.Count(x => x == "가죽") == 8 &&
       fiveHundredHides.Queued.Count(x => x == "가죽+") == 1 &&
-      fiveHundredHides.Count("생가죽") == 430 &&
+      fiveHundredHides.Count("생가죽") == 420 &&
       fiveHundredHides.GatherStarts == 0 &&
       fiveHundredAuto.ReservedWings == 0,
     "500 hides + one ticket of tannin allows seven leather intermediates and the first parent work");
@@ -3380,7 +3388,7 @@ Check(first500RawBatch == AlteringRunResult.BatchQueued &&
 // Recipe quantities here are synthetic fixtures, NOT live CLI recipe claims.
 var leatherSevenWorld = new RecursiveProductionWorld { IncludeLeather = true };
 leatherSevenWorld.SetCount("생가죽", 500);
-leatherSevenWorld.SetCount("타닌 가루", 28);
+leatherSevenWorld.SetCount("타닌 가루", 32);
 var leatherSevenResolver = new RecursiveAlteringSupplyResolver(
     leatherSevenWorld, leatherSevenWorld, leatherSevenWorld, leatherSevenWorld,
     delay: (_, token) => { token.ThrowIfCancellationRequested(); return Task.CompletedTask; },
@@ -3391,17 +3399,17 @@ var leatherSevenAuto = new AlteringAutomation(
     (_, token) => { token.ThrowIfCancellationRequested(); return Task.CompletedTask; },
     4, leatherSevenResolver);
 var leatherSevenResult = await leatherSevenAuto.RunBatchAsync(
-    leatherSevenPlan, 7, default);
+    leatherSevenPlan, 8, default);
 Check(leatherSevenResult == AlteringRunResult.BatchQueued &&
-      leatherSevenWorld.Queued.Count(x => x == "가죽") == 7 &&
-      leatherSevenWorld.Queued.Count(x => x == "가죽+") == 7 &&
-      leatherSevenWorld.Queued.Take(7).All(x => x == "가죽") &&
-      leatherSevenWorld.Queued.Skip(7).Take(7).All(x => x == "가죽+") &&
-      leatherSevenWorld.Count("생가죽") == 430 &&
+      leatherSevenWorld.Queued.Count(x => x == "가죽") == 8 &&
+      leatherSevenWorld.Queued.Count(x => x == "가죽+") == 8 &&
+      leatherSevenWorld.Queued.Take(8).All(x => x == "가죽") &&
+      leatherSevenWorld.Queued.Skip(8).Take(8).All(x => x == "가죽+") &&
+      leatherSevenWorld.Count("생가죽") == 420 &&
       leatherSevenWorld.Count("타닌 가루") == 0 &&
       leatherSevenWorld.GatherStarts == 0 &&
       leatherSevenAuto.ReservedWings == 0,
-    "500 hides: leather seven-slot child batch and seven-slot parent batch, no gathering or wings");
+    "500 hides: leather eight-slot child batch and eight-slot parent batch, no gathering or wings");
 
 // Insufficient raw stock for a full seven-slot batch must not prevent the
 // first three safe tickets. Once hides run low, child receipts can satisfy
@@ -3932,7 +3940,7 @@ Check(steelAuto.ReservedWings == 0 && recursiveWorld.ReserveCallbackCalls == 0,
 // leather slots, receives the batch, and yields back to seven leather+ jobs.
 var integratedLeatherWorld = new RecursiveProductionWorld { IncludeLeather = true };
 integratedLeatherWorld.SetCount("생가죽", 500);
-integratedLeatherWorld.SetCount("타닌 가루", 28);
+integratedLeatherWorld.SetCount("타닌 가루", 32);
 string integratedLeatherDir = Path.Combine(
     Path.GetTempPath(), "mabi-seven-leather-" + Guid.NewGuid().ToString("N"));
 var integratedLeatherLane = new FacilityLaneState(
@@ -3952,16 +3960,16 @@ var integratedLeatherAuto = new AlteringAutomation(
     (_, token) => { token.ThrowIfCancellationRequested(); return Task.CompletedTask; },
     4, integratedLeatherResolver, facilityState: integratedLeatherLane);
 var integratedLeatherResult = await integratedLeatherAuto.RunBatchAsync(
-    leatherSevenPlan, 7, default);
+    leatherSevenPlan, 8, default);
 Check(integratedLeatherResult == AlteringRunResult.BatchQueued &&
-      integratedLeatherWorld.Queued.Take(7).All(x => x == "가죽") &&
-      integratedLeatherWorld.Queued.Skip(7).Take(7).All(x => x == "가죽+") &&
-      integratedLeatherWorld.Queued.Count == 14 &&
-      integratedLeatherLane.Snapshot("가죽 가공 시설").IntermediateRegisteredWorks == 7 &&
+      integratedLeatherWorld.Queued.Take(8).All(x => x == "가죽") &&
+      integratedLeatherWorld.Queued.Skip(8).Take(8).All(x => x == "가죽+") &&
+      integratedLeatherWorld.Queued.Count == 16 &&
+      integratedLeatherLane.Snapshot("가죽 가공 시설").IntermediateRegisteredWorks == 8 &&
       !integratedLeatherLane.Snapshot("가죽 가공 시설").IntermediateLease &&
       integratedLeatherWorld.GatherStarts == 0 &&
       integratedLeatherAuto.ReservedWings == 0,
-    "real dependency coordinator fills seven leather slots before seven parent registrations and releases lease");
+    "real dependency coordinator fills eight leather slots before eight parent registrations and releases lease");
 if (Directory.Exists(integratedLeatherDir))
     Directory.Delete(integratedLeatherDir, recursive: true);
 
@@ -4177,7 +4185,7 @@ var dependencyScheduler = new MultiAlteringDependencyScheduler(
 bool sawIntegratedDependencyLog = false;
 dependencyScheduler.Log += text =>
     sawIntegratedDependencyLog |= text.Contains(
-        "메인과 동일한 시설 7칸 Coordinator 시작",
+        "메인과 동일한 시설 8칸 Coordinator 시작",
         StringComparison.Ordinal);
 var scheduledResolver = new RecursiveAlteringSupplyResolver(
     scheduledWorld,
@@ -5174,7 +5182,7 @@ var mixedPlans = new[]
 {
     new AlteringPlan("목재 가공 시설", "목재", 4, 1, false),
     new AlteringPlan("목재 가공 시설", "목재+", 3, 1, false),
-    new AlteringPlan("금속 가공 시설", "강철괴", 7, 1, false)
+    new AlteringPlan("금속 가공 시설", "강철괴", 8, 1, false)
 };
 var mixedWorks = new List<AlteringWork>();
 var mixedCalls = new List<string>();
@@ -5216,7 +5224,7 @@ await multiAltering.RunAsync(
         int toRegister = Math.Min(
             slotBudget,
             Math.Min(
-                7 - facilityCount,
+                8 - facilityCount,
                 job.RequiredWorks - mixedRegistered[job.DisplayName]));
         for (int i = 0; i < toRegister; i++)
         {
@@ -5299,14 +5307,14 @@ Check(true,
     "F9 verified whole-facility receipt callback reconciles queue shrink before subsequent registration");
 Check(mixedRegistered["목재"] == 4 &&
       mixedRegistered["목재+"] == 3 &&
-      mixedRegistered["강철괴"] == 7,
+      mixedRegistered["강철괴"] == 8,
     "mixed scheduler registers each plan only to its required work count");
 Check(mixedLaneState.Snapshot("목재 가공 시설").MainRegisteredWorks == 7 &&
-      mixedLaneState.Snapshot("금속 가공 시설").MainRegisteredWorks == 7,
+      mixedLaneState.Snapshot("금속 가공 시설").MainRegisteredWorks == 8,
     "main facility ownership ledger matches confirmed sequential registrations");
 Check(callsAtPartialCompletion == callsBeforeWholeBatchCompletion,
     "one completed slot never causes a facility revisit before the whole batch completes");
-Check(mixedCalls.Take(14).Count(x => x == "강철괴") == 7,
+Check(mixedCalls.Take(16).Count(x => x == "강철괴") == 8,
     "independent facility stays parallel while other facility finishes its recipe");
 
 try
@@ -5632,7 +5640,7 @@ try
 }
 catch (InvalidOperationException ex)
 {
-    m4PartialBlocked = ex.Message.Contains("일부만 완료된 7칸 배치");
+    m4PartialBlocked = ex.Message.Contains("일부만 완료된 8칸 배치");
 }
 Check(m4PartialBlocked && m4PartialWorld.CollectionCount == 0 &&
       m4PartialWorld.ReceiptDirectives.Count == 0,

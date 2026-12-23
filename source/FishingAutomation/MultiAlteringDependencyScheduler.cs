@@ -23,7 +23,7 @@ internal interface IAlteringDependencyScheduler
 }
 
 /// <summary>
-/// Runs recursive intermediate processing through the same seven-slot facility batch
+/// Runs recursive intermediate processing through the same eight-slot facility batch
 /// policy used by multi-altering. It never enters a facility while any slot in that
 /// facility is still running. Once the current facility batch is fully completed, it
 /// receives that batch through the existing guarded receipt path, rechecks inventory,
@@ -114,7 +114,7 @@ internal sealed class MultiAlteringDependencyScheduler : IAlteringDependencySche
             throw new ArgumentOutOfRangeException(nameof(boundaryIdleThreshold));
     }
 
-    // A child may have seven verified, still-running jobs and a retained
+    // A child may have eight verified, still-running jobs and a retained
     // lease. Resume that exact durable request BEFORE the parent attempts
     // any same-facility main registration or receipt.
     internal Task ResumeSuspendedAsync(string facilityName, CancellationToken ct)
@@ -234,7 +234,7 @@ internal sealed class MultiAlteringDependencyScheduler : IAlteringDependencySche
                     $"{requestedPlan.FacilityName} 완료 배치 수령 후에도 작업이 남아 있어 중간재료가 시설을 소유하지 않습니다.");
 
             // The collector's safe receipt path confirms that the facility UI
-            // returned; Observe above proves that the entire seven-slot batch
+            // returned; Observe above proves that the entire eight-slot batch
             // was received. Only the shared manager may record onsite authority.
             // Without this handoff the very next intermediate registration
             // incorrectly receives FreshMoveRequired and repeats facility travel.
@@ -373,7 +373,7 @@ internal sealed class MultiAlteringDependencyScheduler : IAlteringDependencySche
         coordinator.Log += text => Log?.Invoke(text);
 
         Log?.Invoke(
-            $"[중간재료 스케줄] 메인과 동일한 시설 7칸 Coordinator 시작 · " +
+            $"[중간재료 스케줄] 메인과 동일한 시설 8칸 Coordinator 시작 · " +
             $"{plan.DisplayName} {plan.RequiredWorks}작업");
 
         MaterialSupplyHoldException? materialHold = null;

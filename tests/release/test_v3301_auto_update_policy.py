@@ -40,10 +40,10 @@ class V3301ProductionReleaseSafety(unittest.TestCase):
     def test_version_and_real_game_state_are_explicit(self):
         current = read("source/FishingAutomation/UpdateManager.cs")
         project = read("source/FishingAutomation/FishingAutomation.csproj")
-        if 'CurrentVersion = "V3.3.77"' in current:
-            expected = ("3.3.77", "3.3.77.0", "3.3.77.0")
-            workflow = read(".github/workflows/release-v3377-auto-update.yml")
-            for marker in ("gh release create V3.3.77",
+        if 'CurrentVersion = "V3.3.78"' in current:
+            expected = ("3.3.78", "3.3.78.0", "3.3.78.0")
+            workflow = read(".github/workflows/release-v3378-auto-update.yml")
+            for marker in ("gh release create V3.3.78",
                            "tests/altering/Regression.csproj",
                            "No successful production CI for current main SHA"):
                 self.assertIn(marker, workflow)
