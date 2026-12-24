@@ -33,7 +33,7 @@ public sealed class AutomationConfig
     public int CaptureIntervalMs { get; set; } = 60;
     public int MessageOcrIntervalMs { get; set; } = 200;
     public int NetworkOcrIntervalMs { get; set; } = 1000;
-    public int Stage2TimeoutMs { get; set; } = 25000;
+    public int Stage2TimeoutMs { get; set; } = 15000;
     public int Stage3TimeoutMs { get; set; } = 8000;
     public int Stage4TimeoutMs { get; set; } = 15000;
     public int DropPixels { get; set; } = 12;
@@ -63,7 +63,9 @@ public sealed class AutomationConfig
         // The updater can preserve config.json. Only migrate the old defaults in memory.
         if (cfg.GaugeRoi is { X: 250, Y: 200, Width: 310, Height: 270 })
             cfg.GaugeRoi = new AutomationConfig().GaugeRoi;
-        if (cfg.Stage2TimeoutMs == 15000) cfg.Stage2TimeoutMs = 25000;
+        else if (cfg.GaugeRoi is { X: 250, Y: 180, Width: 310, Height: 371 } &&
+                 cfg.Stage2TimeoutMs == 25000)
+            cfg.Stage2TimeoutMs = 15000;
         return cfg;
     }
 }

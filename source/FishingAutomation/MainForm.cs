@@ -20,8 +20,8 @@ public sealed partial class MainForm : Form
     // the existing F9 start, F10 stop, retry or game input pipeline.
     private readonly MacroStabilitySupervisor _stability = new(
         emit: MacroStabilityJournal.Append);
-
-
+    private DateTime _lastFishingProgressAt = DateTime.Now;
+    private bool _fishingStallAlerted;
     private string _lastFishingStatus = "준비";
     private DateTime? _exitProcedureDeadline;
     private bool _exitProcedureAlerted;
@@ -452,8 +452,8 @@ public sealed partial class MainForm : Form
         _fishingStartedAt = DateTime.Now;
         _fishingStoppedAt = null;
         _fishingRounds = _fishingSuccesses = 0;
-
-
+        _lastFishingProgressAt = DateTime.Now;
+        _fishingStallAlerted = false;
         _networkRetryCount = 0;
         _log.Write("[낚시] 시작(F9)");
         _fishingBot.Start();
@@ -849,12 +849,12 @@ public sealed partial class MainForm : Form
                 || (text.Contains("나침반") && text.Contains("-> S"))
                 || text.Contains("1차 게이지 감지")
                 || text.Contains("챔질:")
-                || text.Contains("2프레임 -> 다음 판")
+                || text.Contains("다음 판")
                 || text.Contains("판 종료");
             if (progress)
             {
-
-
+                _lastFishingProgressAt = DateTime.Now;
+                _fishingStallAlerted = false;
                 _networkRetryCount = 0;
             }
         }
@@ -884,12 +884,12 @@ public sealed partial class MainForm : Form
     {
         if (_fishingBot.IsRunning)
         {
-            string? reason = _fishingBot.Health.Alert(Environment.TickCount64,
-                _notifier.Settings.FishingStallSeconds);
-            if (reason is not null)
-                _ = SendRuntimeAlertAsync("낚시 매크로 진행 정지 감지",
-                    $"{reason}\n현재 상태: {_lastFishingStatus}", true);
-
+            int seconds = Math.Clamp(_notifier.Settings.FishingStallSeconds, 8, 10);
+            if (!_fishingStallAlerted && (DateTime.Now - _lastFishingProgressAt).TotalSeconds >= seconds)
+            {
+                _fishingStallAlerted = true;
+                _ = SendRuntimeAlertAsync("낚시 매크로 진행 정지 감지", $"{seconds}초 이상 정상 진행 신호가 없습니다.\n현재 상태: {_lastFishingStatus}", true);
+            }
         }
 
         if (DungeonRunning && _exitProcedureDeadline.HasValue && !_exitProcedureAlerted && DateTime.Now >= _exitProcedureDeadline.Value)
