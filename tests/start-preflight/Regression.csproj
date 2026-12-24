@@ -8,5 +8,7 @@
   <ItemGroup>
     <Compile Include="../../source/FishingAutomation/AutomationStartPreflightPolicy.cs" Link="AutomationStartPreflightPolicy.cs"/>
     <Compile Include="../../source/FishingAutomation/FishingRecovery.cs" Link="FishingRecovery.cs"/>
+    <Compile Include="../../source/FishingAutomation/AutomationConfig.cs" Link="AutomationConfig.cs"/>
+    <None Include="../../source/FishingAutomation/config.json" CopyToOutputDirectory="PreserveNewest" Link="fishing-test.json"/>
   </ItemGroup>
 </Project>

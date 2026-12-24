@@ -287,8 +287,12 @@ public sealed class FishingBot : IDisposable
         DateTime lastDiagnostic = DateTime.MinValue;
         try
         {
-            while (sw.ElapsedMilliseconds < _cfg.Stage2TimeoutMs && !ct.IsCancellationRequested)
+            int finalChecks = 0;
+            while (true)
             {
+                ct.ThrowIfCancellationRequested();
+                bool finalCheck = sw.ElapsedMilliseconds >= _cfg.Stage2TimeoutMs;
+                if (finalCheck) finalChecks++;
                 last?.Dispose();
                 last = _capture.Capture(window);
                 QueueOcr(last, allowMessage: true);
@@ -306,14 +310,17 @@ public sealed class FishingBot : IDisposable
                 }
 
                 // Gauge always wins. A changed slot only requests a fresh return check.
-                if (sw.ElapsedMilliseconds >= nextSlotCheck)
+                if (finalCheck || sw.ElapsedMilliseconds >= nextSlotCheck)
                 {
                     nextSlotCheck = sw.ElapsedMilliseconds + 250;
                     var hook = _templates.MatchHook(last.Gray, _cfg.HookRoi.ToRectangle());
                     var observed = ReadSlot(last, hook);
-                    if (evidence.Stable(observed, 3) &&
+                    if (finalCheck)
+                        _log.Write($"첫 게이지 종료 재검증 {finalChecks}/2 · 하단 슬롯 {observed}");
+                    if (!finalCheck && evidence.Stable(observed, 3) &&
                         (observed == FishingSlot.Rod || sw.ElapsedMilliseconds >= 5000))
                     {
+                        Health.MissGauge();
                         _log.Write($"첫 게이지 미표시 · 하단 슬롯 {observed} 연속 확인 → 복귀 재검증");
                         return null;
                     }
@@ -326,12 +333,13 @@ public sealed class FishingBot : IDisposable
                     _log.Write($"진단 Gauge shape={gaugeMatch.Score:F3}, scale={gaugeMatch.Scale:F2}, rect={gaugeMatch.Rect.X},{gaugeMatch.Rect.Y},{gaugeMatch.Rect.Width},{gaugeMatch.Rect.Height}");
                 }
 
-                await Task.Delay(_cfg.CaptureIntervalMs, ct);
+                if (finalChecks >= 2) break;
+                await Task.Delay(finalCheck ? 150 : _cfg.CaptureIntervalMs, ct);
             }
 
-            if (last is null) last = _capture.Capture(window);
-            SaveDebug(last.Bitmap, "stage2_first_fail_15s");
-            _log.Write("1차 실패: 15초 내 게이지 미검출");
+            Health.MissGauge();
+            SaveDebug(last.Bitmap, $"stage2_first_fail_{_cfg.Stage2TimeoutMs}ms");
+            _log.Write($"1차 실패: {_cfg.Stage2TimeoutMs}ms 및 추가 2프레임 게이지 미검출 · 복귀 재확인");
             return null;
         }
         finally

@@ -53,7 +53,7 @@ internal enum FishingPhase { Window, Ready, Gauge, Drop, Rebound, Return }
 internal sealed class FishingHealth
 {
     private long since, lastGauge, lastReport;
-    private int budget;
+    private int budget, misses;
     private bool reported;
     private FishingPhase phase;
 
@@ -63,6 +63,7 @@ internal sealed class FishingHealth
         {
             lastReport = long.MinValue / 2;
             lastGauge = now;
+            misses = 0;
             reported = false;
             Begin(FishingPhase.Window, now, 10000, true);
         }
@@ -79,8 +80,17 @@ internal sealed class FishingHealth
             if (next == FishingPhase.Drop)
             {
                 lastGauge = now;
+                misses = 0;
                 reported = false;
             }
+        }
+    }
+
+    internal void MissGauge()
+    {
+        lock (this)
+        {
+            if (phase == FishingPhase.Gauge) misses++;
         }
     }
 
@@ -90,12 +100,15 @@ internal sealed class FishingHealth
         {
             int grace = Math.Max(8, seconds) * 1000;
             bool stalled = now - since >= (long)budget + grace;
-            bool loop = now - lastGauge >= Math.Max(45000L, 2L * grace + 25000);
+            long elapsed = now - lastGauge;
+            bool loop = (misses >= 2 && elapsed >= Math.Max(45000L, 2L * grace + 25000))
+                || (misses >= 3 && elapsed >= 30000)
+                || elapsed >= Math.Max(90000L, (long)budget + grace);
             if ((!stalled && !loop) || reported || now - lastReport < 120000) return null;
             reported = true;
             lastReport = now;
             return stalled ? $"단계 대기 및 복구 시간 초과 · {(now-since)/1000}초"
-                : $"첫 게이지 미확인 · {(now-lastGauge)/1000}초";
+                : $"첫 게이지 미확인 · 연속 {misses}회 · {(now-lastGauge)/1000}초";
         }
     }
 }

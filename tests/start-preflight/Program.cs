@@ -69,7 +69,43 @@ static void CheckFishingRecovery()
     h.Begin(FishingPhase.Window,48000,10000);
     Check(h.Alert(69000,10) == null && h.Alert(166000,10) != null, "repeat cooldown");
     h.Start(0);
-    for (int i=1; i<=5; i++)
-        h.Begin(i%2==0 ? FishingPhase.Return : FishingPhase.Gauge,i*9000,15000);
-    Check(h.Alert(46000,10) != null, "endless recast without gauge");
+    h.Begin(FishingPhase.Gauge,1000,25000);
+    Check(h.Alert(26000,10) == null, "allow the full first gauge interval");
+    h.MissGauge();
+    h.Begin(FishingPhase.Return,26500,10000);
+    h.Begin(FishingPhase.Gauge,28000,25000);
+    Check(h.Alert(46000,10) == null, "one miss during a healthy second cast");
+    h.MissGauge();
+    h.Begin(FishingPhase.Return,53500,10000);
+    Check(h.Alert(54000,10)?.Contains("연속 2회") == true, "two missed gauges");
+    h.Start(0);
+    for (int i=1; i<=3; i++)
+    {
+        h.Begin(FishingPhase.Gauge,i*10000-9000,25000);
+        h.MissGauge();
+        h.Begin(FishingPhase.Return,i*10000,10000);
+    }
+    Check(h.Alert(31000,10) != null, "three early slot returns");
+    h.Start(0);
+    for (int i=1; i<=10; i++)
+        h.Begin(i%2==0 ? FishingPhase.Return : FishingPhase.Gauge,i*9000,25000);
+    Check(h.Alert(91000,10) != null, "endless recast without gauge");
+    var config = AutomationConfig.Load(Path.Combine(AppContext.BaseDirectory,"fishing-test.json"));
+    foreach (var c in new[] { config, new AutomationConfig() })
+    {
+        var area = c.GaugeRoi.ToRectangle();
+        Check(area.Top == 180 && area.Bottom == 551 && c.Stage2TimeoutMs == 25000 &&
+            area.Contains(new System.Drawing.Rectangle(290,462,100,13)), "full gauge near Y=468");
+    }
+    string path = Path.GetTempFileName();
+    try
+    {
+        File.WriteAllText(path, """{"GaugeRoi":{"X":250,"Y":200,"Width":310,"Height":270},"Stage2TimeoutMs":15000}""");
+        var old = AutomationConfig.Load(path);
+        Check(old.Stage2TimeoutMs == 25000 && old.GaugeRoi.Height == 371, "existing installation");
+        File.WriteAllText(path, """{"GaugeRoi":{"X":250,"Y":185,"Width":310,"Height":330},"Stage2TimeoutMs":21000}""");
+        var custom = AutomationConfig.Load(path);
+        Check(custom.Stage2TimeoutMs == 21000 && custom.GaugeRoi.Y == 185, "custom settings");
+    }
+    finally { File.Delete(path); }
 }
