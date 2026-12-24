@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "version": "V3.3.81",
+  "purpose": "fishing_restore_v3378",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "수정하고 배포해",
+  "scope": "V3.3.78 낚시 동작 복원 및 확대된 게이지 영역 유지",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true
+}

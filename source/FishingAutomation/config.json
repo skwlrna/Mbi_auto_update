@@ -38,7 +38,7 @@
   "CaptureIntervalMs": 60,
   "MessageOcrIntervalMs": 200,
   "NetworkOcrIntervalMs": 1000,
-  "Stage2TimeoutMs": 25000,
+  "Stage2TimeoutMs": 15000,
   "Stage3TimeoutMs": 8000,
   "Stage4TimeoutMs": 15000,
   "DropPixels": 12,
