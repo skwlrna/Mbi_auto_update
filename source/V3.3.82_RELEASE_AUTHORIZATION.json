@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "version": "V3.3.82",
+  "purpose": "fishing_and_stop_alerts",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "수정하고 배포해",
+  "scope": "낚시 시전 및 복구 개선, 텔레그램 중단 알림",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true
+}

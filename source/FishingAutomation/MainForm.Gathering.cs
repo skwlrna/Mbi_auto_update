@@ -244,7 +244,7 @@ public sealed partial class MainForm
                         {
                             _runError = ex.Message; _logExpanded = true; ApplyLogVisibility();
                             _log.Write("[자동 채집] 오류: " + ex.Message);
-                            _ = SendRuntimeAlertAsync("자동 채집 오류", ex.Message, true);
+                            _ = SendRuntimeAlertAsync("자동 채집 오류", ex.Message, true, stopped: true);
                         });
                     }
                     finally

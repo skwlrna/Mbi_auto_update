@@ -2,7 +2,7 @@ namespace FishingAutomation;
 
 public sealed partial class MainForm
 {
-    private Task SendRuntimeAlertAsync(string title, string detail, bool screenshot = true)
+    private Task SendRuntimeAlertAsync(string title, string detail, bool screenshot = true, bool stopped = false)
     {
         string mode = _activeMode ?? SelectedMode;
         string selectedTarget = mode switch
@@ -23,7 +23,7 @@ public sealed partial class MainForm
         };
 
         return Task.WhenAll(
-            _notifier.SendAlertAsync(title, detail, screenshot),
+            _notifier.SendAlertAsync(title, detail, screenshot, stopped),
             _errorUploader.UploadAlertAsync(report, screenshot));
     }
 

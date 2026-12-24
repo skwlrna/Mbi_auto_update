@@ -171,6 +171,18 @@ public sealed partial class MainForm : Form
             await CheckForUpdatesAsync(false);
         };
 
+        _fishingBot.Failed += detail => Ui(() =>
+        {
+            if (_activeMode != "낚시" || _fishingBot.IsRunning) return;
+            _fishingStoppedAt = DateTime.Now;
+            SetStatus("낚시 오류로 중단", Color.Salmon);
+            _ = SendRuntimeAlertAsync("낚시 오류로 중단", detail, true, stopped: true);
+            _activeMode = null;
+            _mode.Enabled = true;
+            UpdateAbyssSelectorVisibility();
+            UpdateStats();
+        });
+
         _fishingBot.StatusChanged += s => Ui(() =>
         {
             _lastFishingStatus = s;
@@ -564,7 +576,7 @@ public sealed partial class MainForm : Form
                     }
                     catch (Exception ex)
                     {
-                        Ui(() => { _runError = ex.Message; _logExpanded = true; ApplyLogVisibility(); _log.Write($"[{modeName}] 오류: " + ex.Message); _ = SendRuntimeAlertAsync($"{modeName} 매크로 오류", ex.Message, true); });
+                        Ui(() => { _runError = ex.Message; _logExpanded = true; ApplyLogVisibility(); _log.Write($"[{modeName}] 오류: " + ex.Message); _ = SendRuntimeAlertAsync($"{modeName} 매크로 오류", ex.Message, true, stopped: true); });
                     }
                     finally
                     {

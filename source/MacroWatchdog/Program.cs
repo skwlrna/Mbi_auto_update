@@ -51,6 +51,13 @@ static class Program
                 double stalled = (DateTime.UtcNow - hb.Value).TotalSeconds;
                 if (stalled >= Math.Max(30, cfg.WatchdogSeconds) && !freezeAlerted)
                 {
+                    // A delayed heartbeat alone is not proof of a frozen UI.
+                    try
+                    {
+                        using var app = Process.GetProcessById(pid);
+                        if (app.MainWindowHandle == IntPtr.Zero || app.Responding) continue;
+                    }
+                    catch { continue; }
                     await Send(cfg, "🚨 매크로 응답 정지 감지", $"프로그램 UI 생존 신호가 {stalled:0}초 동안 갱신되지 않았습니다.");
                     freezeAlerted = true;
                 }

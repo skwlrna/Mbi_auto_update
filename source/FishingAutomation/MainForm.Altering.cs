@@ -270,7 +270,7 @@ public sealed partial class MainForm
                             _productionProgressSummary =
                                 $"이어하기 대기 · {plan.DisplayName} · 등록 {automation.QueuedWorks}/{plan.RequiredWorks} · 오류 후 재검증 필요";
                             _log.Write("[자동 가공] 오류: " + ex.Message);
-                            _ = SendRuntimeAlertAsync("자동 가공 오류", ex.Message, true);
+                            _ = SendRuntimeAlertAsync("자동 가공 오류", ex.Message, true, stopped: true);
                             RefreshProductionDashboard();
                         });
                     }

@@ -1247,7 +1247,7 @@ public sealed partial class MainForm
                     diagnosticError.GetType().Name + " · 원래 오류/장부 보존");
             }
             SetStatus("다중가공 오류: " + ex.Message, Color.Salmon);
-            _ = SendRuntimeAlertAsync("다중가공 오류", ex.Message, true);
+            _ = SendRuntimeAlertAsync("다중가공 오류", ex.Message, true, stopped: true);
         }
         finally
         {

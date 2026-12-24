@@ -32,6 +32,7 @@ Check(Test("낚시", ocr: false).CanStart &&
       Test("낚시", ocr: false).Warnings.Length == 1,
     "OCR fallback warning, not global click permission or false stop");
 CheckFishingDefaults();
+CheckSlotRecovery();
 Console.WriteLine("START_PREFLIGHT_POLICY_OK");
 
 static void CheckFishingDefaults()
@@ -57,4 +58,29 @@ static void CheckFishingDefaults()
         Check(custom.Stage2TimeoutMs == 21000 && custom.GaugeRoi.Y == 185, "custom settings");
     }
     finally { File.Delete(path); }
+}
+
+static void CheckSlotRecovery()
+{
+    var green = System.Drawing.Color.FromArgb(133,220,150);
+    var blue = System.Drawing.Color.FromArgb(58,206,255);
+    var brown = System.Drawing.Color.FromArgb(148,90,50);
+    var black = System.Drawing.Color.Black;
+    var white = System.Drawing.Color.White;
+    Check(FishingRecovery.Identify(800,1000,(x,y) => (x,y) switch
+    {
+        (403,846) or (415,854) or (425,863) or (432,873) => brown,
+        _ => y >= 884 ? blue : green
+    }) == FishingSlot.Rod, "rod on snow without a strong template");
+    Check(FishingRecovery.Identify(800,1000,(x,y) => green) == FishingSlot.Unknown, "mount");
+    Check(FishingRecovery.Identify(800,1000,(x,y) => y >= 884 ? blue : green)
+        == FishingSlot.Unknown, "no shaft");
+    foreach (int hub in new[] {870,877})
+        Check(FishingRecovery.Identify(800,1000,(x,y) => y == hub && Math.Abs(x-400) <= 12 ?
+            (x == 400 ? black : white) : green) == FishingSlot.Compass, "shifted compass");
+    var limit = new CompassRecoveryLimit();
+    Check(limit.TryReserve(0) && !limit.TryReserve(1000) && limit.TryReserve(2000)
+        && limit.TryReserve(4000) && !limit.TryReserve(60000), "bounded S across retries");
+    limit.Reset();
+    Check(limit.TryReserve(60000), "rearm after cast");
 }
