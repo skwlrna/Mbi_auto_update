@@ -13,9 +13,9 @@
   },
   "GaugeRoi": {
     "X": 250,
-    "Y": 200,
+    "Y": 180,
     "Width": 310,
-    "Height": 270
+    "Height": 371
   },
   "MessageRoi": {
     "X": 240,
@@ -38,7 +38,7 @@
   "CaptureIntervalMs": 60,
   "MessageOcrIntervalMs": 200,
   "NetworkOcrIntervalMs": 1000,
-  "Stage2TimeoutMs": 15000,
+  "Stage2TimeoutMs": 25000,
   "Stage3TimeoutMs": 8000,
   "Stage4TimeoutMs": 15000,
   "DropPixels": 12,

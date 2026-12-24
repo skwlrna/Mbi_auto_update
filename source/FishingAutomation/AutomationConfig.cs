@@ -1,3 +1,4 @@
+using System.Drawing;
 using System.Text.Json;
 
 namespace FishingAutomation;
@@ -20,7 +21,7 @@ public sealed class AutomationConfig
     public int ClientHeight { get; set; } = 1000;
     public bool AutoPlaceWindow { get; set; } = true;
     public Roi HookRoi { get; set; } = new() { X = 220, Y = 730, Width = 360, Height = 260 };
-    public Roi GaugeRoi { get; set; } = new() { X = 250, Y = 200, Width = 310, Height = 270 };
+    public Roi GaugeRoi { get; set; } = new() { X = 250, Y = 180, Width = 310, Height = 371 };
     public Roi MessageRoi { get; set; } = new() { X = 240, Y = 700, Width = 340, Height = 90 };
     public Roi NetworkRoi { get; set; } = new() { X = 120, Y = 250, Width = 560, Height = 500 };
     public double HookThreshold { get; set; } = 0.85;
@@ -32,7 +33,7 @@ public sealed class AutomationConfig
     public int CaptureIntervalMs { get; set; } = 60;
     public int MessageOcrIntervalMs { get; set; } = 200;
     public int NetworkOcrIntervalMs { get; set; } = 1000;
-    public int Stage2TimeoutMs { get; set; } = 15000;
+    public int Stage2TimeoutMs { get; set; } = 25000;
     public int Stage3TimeoutMs { get; set; } = 8000;
     public int Stage4TimeoutMs { get; set; } = 15000;
     public int DropPixels { get; set; } = 12;
@@ -55,9 +56,14 @@ public sealed class AutomationConfig
     public static AutomationConfig Load(string path)
     {
         var json = File.ReadAllText(path);
-        return JsonSerializer.Deserialize<AutomationConfig>(json, new JsonSerializerOptions
+        var cfg = JsonSerializer.Deserialize<AutomationConfig>(json, new JsonSerializerOptions
         {
             PropertyNameCaseInsensitive = true
         }) ?? new AutomationConfig();
+        // The updater can preserve config.json. Only migrate the old defaults in memory.
+        if (cfg.GaugeRoi is { X: 250, Y: 200, Width: 310, Height: 270 })
+            cfg.GaugeRoi = new AutomationConfig().GaugeRoi;
+        if (cfg.Stage2TimeoutMs == 15000) cfg.Stage2TimeoutMs = 25000;
+        return cfg;
     }
 }

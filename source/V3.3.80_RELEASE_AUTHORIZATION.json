@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "version": "V3.3.80",
+  "purpose": "fishing_gauge_range",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "수정하고 배포해",
+  "scope": "낚시 첫 게이지 범위 확장, 시간 초과 재확인 및 연속 실패 판정",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true
+}
