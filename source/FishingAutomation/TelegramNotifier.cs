@@ -79,8 +79,10 @@ public sealed class TelegramNotifier : IDisposable
         try { _remoteCts?.Cancel(); } catch { }
     }
 
-    public async Task SendAlertAsync(string title, string detail, bool screenshot = true)
+    public async Task SendAlertAsync(string title, string detail, bool screenshot = true, bool stopped = false)
     {
+        // Commands and their replies use SendTextAsync separately.
+        if (!stopped) return;
         var s = Settings;
         if (!IsConfigured(s)) return;
 

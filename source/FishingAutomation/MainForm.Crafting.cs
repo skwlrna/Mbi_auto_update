@@ -399,7 +399,7 @@ public sealed partial class MainForm
                             _logExpanded = true;
                             ApplyLogVisibility();
                             _log.Write("[제작] 오류: " + ex.Message);
-                            _ = SendRuntimeAlertAsync("제작 오류", ex.Message, true);
+                            _ = SendRuntimeAlertAsync("제작 오류", ex.Message, true, stopped: true);
                         });
                     }
                     finally

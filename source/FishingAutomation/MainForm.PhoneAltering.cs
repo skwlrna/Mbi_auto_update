@@ -243,7 +243,7 @@ public sealed partial class MainForm
         catch (Exception ex)
         {
             _log.Write("[휴대폰 가공] 실행 실패: " + ex.Message);
-            await _notifier.SendAlertAsync("휴대폰 가공 중단", "PC의 작업 기록을 확인하세요.", false);
+            await _notifier.SendAlertAsync("휴대폰 가공 중단", "PC의 작업 기록을 확인하세요.", false, stopped: true);
         }
         finally
         {
