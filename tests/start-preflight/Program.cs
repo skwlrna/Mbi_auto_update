@@ -76,7 +76,7 @@ static void CheckSlotRecovery()
     Check(FishingRecovery.Identify(800,1000,(x,y) => y >= 884 ? blue : green)
         == FishingSlot.Unknown, "no shaft");
     foreach (int hub in new[] {870,877})
-        Check(FishingRecovery.Identify(800,1000,(x,y) => y == hub ?
+        Check(FishingRecovery.Identify(800,1000,(x,y) => y == hub && Math.Abs(x-400) <= 12 ?
             (x == 400 ? black : white) : green) == FishingSlot.Compass, "shifted compass");
     var limit = new CompassRecoveryLimit();
     Check(limit.TryReserve(0) && !limit.TryReserve(1000) && limit.TryReserve(2000)
