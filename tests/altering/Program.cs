@@ -2043,6 +2043,12 @@ var partiallyReady = new AlteringWork[]
     new("목재+", "목재 가공 시설", "InProgress", false, 220),
     new("목재+", "목재 가공 시설", "InProgress", false, 250)
 };
+var liveCompact = MultiAlteringTelegramStatus.Compact(
+    new[] { compactItem with { RegisteredWorks = 0 } }, "병렬 대기",
+    partiallyReady.Append(new AlteringWork("재료", "목재 가공 시설", "Completed", true, 0)).ToArray());
+Check(liveCompact.Contains("시설 8/8칸 · 완료 4 · 해당 품목 7칸") &&
+    liveCompact.Contains("수령 0/100개") && liveCompact.Contains("진행/대기 4칸"),
+    "live mixed occupancy does not credit receipts or misattribute other work");
 string partialTelegram = MultiAlteringTelegramStatus.Format(
     telegramSnapshot, partiallyReady, telegramNow, null);
 Check(partialTelegram.Contains("목재+: 0/100개") &&

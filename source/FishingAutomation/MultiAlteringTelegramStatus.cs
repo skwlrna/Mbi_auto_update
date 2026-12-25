@@ -42,7 +42,7 @@ internal static class MultiAlteringTelegramStatus
         return "가공 관리 중";
     }
 
-    internal static string Compact(IReadOnlyList<MultiAlteringTelegramItem> items, string action)
+    internal static string Compact(IReadOnlyList<MultiAlteringTelegramItem> items, string action, IReadOnlyList<AlteringWork>? live = null)
     {
         if (items.Count == 0) return "가공 준비 중 · 품목 확인 중";
         long target = items.Sum(x => (long)x.TargetQuantity);
@@ -68,6 +68,13 @@ internal static class MultiAlteringTelegramStatus
         };
         var duplicates = items.GroupBy(x => x.DisplayName).Where(g => g.Count() > 1)
             .Select(g => g.Key).ToHashSet();
+        if (live is not null)
+        {
+            var facilities = items.Select(x => x.FacilityName).ToHashSet();
+            var slots = live.Where(x => facilities.Contains(x.FacilityName)).ToArray();
+            int ready = slots.Count(x => x.IsCompleted);
+            lines.Add($"시설 완료 {ready}칸 · 진행/대기 {slots.Length - ready}칸");
+        }
         int shown = 0;
         int length = lines.Sum(line => line.Length + 1);
         foreach (var item in items.OrderBy(x => x.ConfirmedQuantity >= x.TargetQuantity))
@@ -76,6 +83,17 @@ internal static class MultiAlteringTelegramStatus
             string name = Short(item.DisplayName, 40);
             if (duplicates.Contains(item.DisplayName)) name += $" ({item.RecipeOrdinal}번)";
             string row = $"{(finished ? "✅" : "•")} {name}  {item.ConfirmedQuantity:N0}/{item.TargetQuantity:N0}개";
+            if (!finished && live is not null)
+            {
+                var lane = live.Where(x => x.FacilityName == item.FacilityName).ToArray();
+                int matching = lane.Count(x => x.DisplayName == item.DisplayName);
+                row += $"\n   시설 {lane.Length}/8칸 · 완료 {lane.Count(x => x.IsCompleted)}";
+                if (matching != lane.Length) row += $" · 해당 품목 {matching}칸";
+                if (item.RequiredWorks > 0 && item.RegisteredWorks >= item.RequiredWorks)
+                    row += " · 등록 완료";
+                else if (item.MaterialState.Contains("확보") || item.MaterialState.Contains("부족"))
+                    row += " · 재료 준비 중";
+            }
             if (length + row.Length > 3700) break;
             lines.Add(row);
             length += row.Length + 1;
@@ -119,12 +137,14 @@ internal static class MultiAlteringTelegramStatus
             bool finished = item.ConfirmedQuantity >= item.TargetQuantity;
             lines.Add(
                 $"• {item.DisplayName}: {item.ConfirmedQuantity:N0}/{item.TargetQuantity:N0}개" +
-                $" · 등록 {item.RegisteredWorks}/{item.RequiredWorks}회" +
+                $" · 이번 실행 등록 {item.RegisteredWorks}/{item.RequiredWorks}회" +
                 (item.ProducedPerWork > 0
                     ? $" · 등록 누계 {(long)item.RegisteredWorks * item.ProducedPerWork:N0}개" : "") +
                 $" · 남은시간(추정) {AlteringStatusFormatter.FormatRemaining(item.EstimatedRemainingSeconds, finished)}");
             if (item.ProducedPerWork > 0)
-                lines.Add($"  선택 제법: {item.RecipeOrdinal}번 · 1회 {item.ProducedPerWork}개 · 미등록 {Math.Max(0, item.RequiredWorks - item.RegisteredWorks)}회");
+                lines.Add($"  선택 제법: {item.RecipeOrdinal}번 · 1회 {item.ProducedPerWork}개");
+            if (liveWorks is not null)
+                lines.Add($"  현재 시설 내 동일 품목 {liveWorks.Count(w => w.FacilityName == item.FacilityName && w.DisplayName == item.DisplayName)}칸 (기존 작업 포함)");
             if (!string.IsNullOrWhiteSpace(item.MaterialState) &&
                 item.MaterialState != "대기")
                 lines.Add($"  재료/진행: {Short(item.MaterialState, 85)}");
