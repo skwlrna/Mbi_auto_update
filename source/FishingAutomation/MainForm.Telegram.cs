@@ -23,18 +23,20 @@ public sealed partial class MainForm
             case "/detail":
             case "/status":
             case "상태":
+                string live = await GetMultiAlteringTelegramDetailsAsync(command != "/detail");
+                if (!string.IsNullOrEmpty(live)) return $"MABI AUTO {UpdateManager.CurrentVersion}\n" + live;
                 if (command != "/detail")
                 {
                     string? compact = GetCompactAlteringStatus();
                     if (compact is not null) return compact;
                 }
                 string summary = GetRemoteStatus();
-                string alteringDetail = await GetMultiAlteringTelegramDetailsAsync();
+                if (GetCompactAlteringStatus() is not null) return summary;
                 string craftingDetail = GetCraftingTelegramDetails();
                 string[] rounds = AbyssRoundHistory.Latest(3);
                 string abyssHistory = rounds.Length == 0 ? "" : "최근 어비스 기록\n" + string.Join("\n", rounds);
                 string detail = string.Join("\n\n",
-                    new[] { alteringDetail, craftingDetail, abyssHistory }
+                    new[] { craftingDetail, abyssHistory }
                         .Where(x => !string.IsNullOrWhiteSpace(x)));
                 return string.IsNullOrWhiteSpace(detail)
                     ? summary

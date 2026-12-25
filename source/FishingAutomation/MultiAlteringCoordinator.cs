@@ -917,6 +917,12 @@ internal sealed class MultiAlteringCoordinator
                         foreach (string releasedParent in releasedParents)
                         {
                             waitingForDependency.Remove(releasedParent);
+                        // A material wait interrupted this fill. Give the parent one
+                        // fresh vacancy check after the child released ownership.
+                        if (_laneState is not null && _laneOwner == FacilityLaneOwner.Main &&
+                            !string.Equals(releasedParent, dependencyFacility, StringComparison.Ordinal) &&
+                            works.Count(w => w.FacilityName == releasedParent) is > 0 and < 8)
+                            startupVacancies.Add(releasedParent);
                             idleWatchdog.ConfirmManagerProgress(releasedParent);
                         }
                         Log?.Invoke($"[다중가공] {facility} 중간재료 정상 수령 및 소유권 반환 · " +
@@ -1595,6 +1601,7 @@ internal sealed class MultiAlteringCoordinator
             // No facility is revisited merely because one slot completed. Wait until
             // its entire current batch drains to Completed, then collect in one trip.
             long waitSeconds = active
+                .Concat(works.Where(w => waitingForDependency.ContainsValue(w.FacilityName)))
                 .Where(x => x.State == "InProgress")
                 .Select(x => x.RemainingSeconds)
                 .DefaultIfEmpty(5)

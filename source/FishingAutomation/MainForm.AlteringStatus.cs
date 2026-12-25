@@ -130,7 +130,7 @@ public sealed partial class MainForm
             items, _multiTelegramLastAction, _multiTelegramLastActionAt, now);
     }
 
-    private async Task<string> GetMultiAlteringTelegramDetailsAsync()
+    private async Task<string> GetMultiAlteringTelegramDetailsAsync(bool compact = false)
     {
         // Capture mutable UI status synchronously on its own UI thread,
         // then query the CLI asynchronously on the Telegram poll thread.
@@ -161,6 +161,9 @@ public sealed partial class MainForm
         {
             issue = "CLI 응답 파싱 또는 조회 실패";
         }
+        if (compact)
+            return MultiAlteringTelegramStatus.Compact(snapshot.Items, snapshot.LastAction, works)
+                + (works is null ? "\n시설 현황 조회 불가" : "");
         // Observe recipe refusal reasons independently of queue occupancy.
         // The CLI read is read-only and never authorizes input from /status.
         IReadOnlyList<AlteringRecipe>? recipes = null;
