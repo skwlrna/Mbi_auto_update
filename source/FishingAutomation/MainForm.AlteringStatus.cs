@@ -176,6 +176,20 @@ public sealed partial class MainForm
         return MultiAlteringTelegramStatus.Format(snapshot, works, observedAt, issue, recipes);
     }
 
+    // Read the current UI snapshot only. Live recipe and facility queries belong to /detail.
+    private string? GetCompactAlteringStatus()
+    {
+        if (InvokeRequired)
+            return (string?)Invoke(new Func<string?>(GetCompactAlteringStatus));
+        if (!_multiAlteringRunning && (_activeMode ?? SelectedMode) != "가공") return null;
+        if (!_multiAlteringRunning && _activeMode != "가공")
+            return "가공 · 대기 중\n현재 실행 중인 가공이 없습니다.";
+        var items = _alteringStatusOrder.Where(_multiTelegramItems.ContainsKey)
+            .Select(key => _multiTelegramItems[key]).ToArray();
+        string action = _multiAlteringRunning ? _multiTelegramLastAction : _statusValue.Text;
+        return MultiAlteringTelegramStatus.Compact(items, action);
+    }
+
     private string GetAlteringRemoteStatus()
     {
         var ordered = _alteringStatusOrder

@@ -524,7 +524,7 @@ internal sealed class MultiAlteringDependencyScheduler : IAlteringDependencySche
             long waitSeconds = facilityWorks
                 .Where(x => x.State == "InProgress")
                 .Select(x => x.RemainingSeconds)
-                .DefaultIfEmpty(5)
+                .DefaultIfEmpty(2)
                 .Min();
 
             Log?.Invoke(

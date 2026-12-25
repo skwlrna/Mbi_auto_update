@@ -42,6 +42,50 @@ internal static class MultiAlteringTelegramStatus
         return "가공 관리 중";
     }
 
+    internal static string Compact(IReadOnlyList<MultiAlteringTelegramItem> items, string action)
+    {
+        if (items.Count == 0) return "가공 준비 중 · 품목 확인 중";
+        long target = items.Sum(x => (long)x.TargetQuantity);
+        long received = items.Sum(x => Math.Clamp(x.ConfirmedQuantity, 0L, (long)x.TargetQuantity));
+        int done = items.Count(x => x.ConfirmedQuantity >= x.TargetQuantity);
+        string stage = Stage(action) switch
+        {
+            "병렬 가공 대기" => "가공 완료 대기",
+            "재료 준비 / 채집" => "재료 준비 중",
+            "완료품 수령 / 확인" => "완료품 수령 중",
+            "시설 이동 / 현장 확인" => "가공소 이동 중",
+            "가공 작업 등록" => "작업 등록 중",
+            "오류 / 상태 재확인" => "상태 확인 필요",
+            "가공 관리 중" => "진행 중",
+            var other => other
+        };
+        string percent = target > 0 ? $" · {decimal.Floor(100m * received / target)}%" : "";
+        var lines = new List<string>
+        {
+            $"가공{percent}  |  {stage}",
+            $"수령 {received:N0}/{target:N0}개 · {done}/{items.Count}품목 완료",
+            ""
+        };
+        var duplicates = items.GroupBy(x => x.DisplayName).Where(g => g.Count() > 1)
+            .Select(g => g.Key).ToHashSet();
+        int shown = 0;
+        int length = lines.Sum(line => line.Length + 1);
+        foreach (var item in items.OrderBy(x => x.ConfirmedQuantity >= x.TargetQuantity))
+        {
+            bool finished = item.ConfirmedQuantity >= item.TargetQuantity;
+            string name = Short(item.DisplayName, 40);
+            if (duplicates.Contains(item.DisplayName)) name += $" ({item.RecipeOrdinal}번)";
+            string row = $"{(finished ? "✅" : "•")} {name}  {item.ConfirmedQuantity:N0}/{item.TargetQuantity:N0}개";
+            if (length + row.Length > 3700) break;
+            lines.Add(row);
+            length += row.Length + 1;
+            shown++;
+        }
+        if (shown < items.Count) lines.Add($"외 {items.Count - shown}품목");
+        lines.Add("\n상세 정보는 ‘상세’ 입력");
+        return string.Join("\n", lines);
+    }
+
     internal static string Format(
         MultiAlteringTelegramSnapshot snapshot,
         IReadOnlyList<AlteringWork>? liveWorks,

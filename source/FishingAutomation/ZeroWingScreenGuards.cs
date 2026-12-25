@@ -19,9 +19,17 @@ internal static class SpiritWingSafety
     }
 }
 
-internal sealed class ZeroWingAlteringScreen : IAlteringScreen, IAlteringCoordinatorQueueScreen, IAlteringCoordinatorReceiptScreen, IAlteringReceiptBoundaryScreen, IAlteringRecoveryScreen, IAlteringCoordinatorStallRecoveryScreen, IAlteringFieldExitScreen
+internal sealed class ZeroWingAlteringScreen : IAlteringScreen, IAlteringRegistrationProbe, IAlteringCoordinatorQueueScreen, IAlteringCoordinatorReceiptScreen, IAlteringReceiptBoundaryScreen, IAlteringRecoveryScreen, IAlteringCoordinatorStallRecoveryScreen, IAlteringFieldExitScreen
 {
     private readonly IAlteringScreen _inner;
+    public Func<CancellationToken, Task<bool>>? RegistrationObserved
+    {
+        set
+        {
+            if (_inner is IAlteringRegistrationProbe target)
+                target.RegistrationObserved = value;
+        }
+    }
     private readonly MabinogiMobileCli _cli;
     private readonly CliIdentityGuard _identity;
     internal event Action<string>? Log;

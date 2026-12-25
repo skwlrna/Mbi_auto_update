@@ -1600,6 +1600,9 @@ internal sealed class MultiAlteringCoordinator
                 .DefaultIfEmpty(5)
                 .Min();
             int nextCheckSeconds = (int)Math.Clamp(waitSeconds, 1, 10);
+            // Waiting slots may become active before a remaining time is available.
+            if (active.Any(w => !w.IsCompleted) && !active.Any(w => w.State == "InProgress"))
+                nextCheckSeconds = Math.Min(nextCheckSeconds, 2);
             int completedSlots = active.Count(x => x.IsCompleted);
             int runningSlots = active.Count(x => !x.IsCompleted);
             Log?.Invoke(

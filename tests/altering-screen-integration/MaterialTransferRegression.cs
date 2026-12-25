@@ -57,8 +57,10 @@ internal static class MaterialTransferRegression
         Point checkbox = new(315, 851), confirm = new(500, 915);
         async Task Scenario(string name, Bitmap[] frames, Point[] expectedClicks,
             string? expectedFailure = null, int rejectVerification = 0,
-            int cancelVerification = 0, int expectedVerifications = -1)
+            int cancelVerification = 0, int expectedVerifications = -1, bool? registered = null)
         {
+            Func<CancellationToken, Task<bool>>? registrationProbe = registered.HasValue
+                ? _ => Task.FromResult(registered.GetValueOrDefault()) : null;
             int captures = 0, verifications = 0;
             var clicks = new List<Point>();
             using var cancellation = new CancellationTokenSource();
@@ -91,7 +93,7 @@ internal static class MaterialTransferRegression
             try
             {
                 await (Task)flow.Invoke(null, new object[]
-                    { capture, verify, click, delay, failure, log, cancellation.Token })!;
+                    { capture, verify, click, delay, failure, log, cancellation.Token, registrationProbe! })!;
             }
             catch (PromptRejectedException error) { rejected = error.Message; }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { canceled = true; }
@@ -112,6 +114,12 @@ internal static class MaterialTransferRegression
             expectedVerifications: 3);
         await Scenario("popup absent", Enumerable.Repeat(n, 6).ToArray(), Array.Empty<Point>(),
             expectedVerifications: 0);
+        await Scenario("confirmed +1 exits after fresh clean frame", new[] { n, n }, Array.Empty<Point>(),
+            expectedVerifications: 0, registered: true);
+        await Scenario("unconfirmed remains under observation", Enumerable.Repeat(n, 6).ToArray(),
+            Array.Empty<Point>(), expectedVerifications: 0, registered: false);
+        await Scenario("popup arrives during CLI read", new[] { n, u, u, s, s, n },
+            new[] { checkbox, confirm }, registered: true);
         await Scenario("delayed popup", new[] { n, n, u, u, s, s, n }, new[] { checkbox, confirm });
         await Scenario("unchecked -> checked between frames", new[] { u, s }, Array.Empty<Point>(), "두 프레임");
         await Scenario("checked -> unchecked between frames", new[] { s, u }, Array.Empty<Point>(), "두 프레임");

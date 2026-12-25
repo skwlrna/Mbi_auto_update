@@ -2018,6 +2018,21 @@ var telegramSnapshot = new MultiAlteringTelegramSnapshot(
     },
     "[다중가공] 병렬 대기 · 다음 확인 약 20초",
     telegramNow.AddSeconds(-7));
+Check(TelegramCommandParser.Parse("상세") == "/detail" &&
+      TelegramCommandParser.Parse("/detail@MabiAutoBot") == "/detail" &&
+      TelegramCommandParser.Parse("상세확인") is null, "exact detail commands");
+var compactItem = telegramSnapshot.Items[0];
+var compactReply = MultiAlteringTelegramStatus.Compact(new[] {
+    compactItem with { DisplayName = "강철괴", ConfirmedQuantity = 100 },
+    compactItem with { ConfirmedQuantity = 20 }
+}, telegramSnapshot.LastAction);
+Check(compactReply.Contains("60%") && compactReply.Contains("수령 120/200개") &&
+      compactReply.IndexOf("목재+") < compactReply.IndexOf("강철괴") &&
+      !compactReply.Contains("CLI") && !compactReply.Contains("다음 확인") &&
+      compactReply.Contains("상세"), "compact receipt totals, unfinished first and no debug text");
+Check(!MultiAlteringTelegramStatus.Compact(new[]{compactItem}, "등록").Contains("100%") &&
+      MultiAlteringTelegramStatus.Compact(Enumerable.Repeat(compactItem, 500).ToArray(), "등록").Length < 3900,
+      "registered work is not received and long summaries fit Telegram");
 var partiallyReady = new AlteringWork[]
 {
     new("목재+", "목재 가공 시설", "Completed", true, 0),
