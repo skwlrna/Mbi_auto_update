@@ -428,7 +428,7 @@ class V3301ProductionReleaseSafety(unittest.TestCase):
         self.assertEqual(auth["version"], "V3.3.01")
         self.assertEqual(auth["purpose"],
                          "medicine_consecutive_filter_reuse_and_replace_text")
-        self.assertIn("수정 다 되면 배포까지해", auth["request"])
+        self.assertIn("수정하고 배포해", auth["request"])
         self.assertGreater(auth["sourcePullRequest"], 0)
         self.assertFalse(auth["realGameTested"])
         for key in ("rollbackProvided","mainCiRequired","offlineRegressionRequired",
