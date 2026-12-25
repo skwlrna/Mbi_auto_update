@@ -344,6 +344,13 @@ public sealed partial class MainForm
                 _log.Write(text);
                 NoteMultiAlteringAction(text);
             });
+            dependencyScheduler.SupplyRegistered += (job, count) => Ui(() =>
+            {
+                string reason = job.ProducedPerWork == 50 ? "50개 대량 제법 우선"
+                    : job.RecipeCount == 1 ? "단일 제법" : "등록 가능한 제법";
+                _supplyDetails[job.FacilityName] =
+                    $"{job.DisplayName} · {job.RecipeOrdinal}번 · 1회 {job.ProducedPerWork}개 · 등록 {count}회 ({(long)count * job.ProducedPerWork}개) · {reason}";
+            });
             dependencyScheduler.Log += text => Ui(() =>
             {
                 _log.Write(text);

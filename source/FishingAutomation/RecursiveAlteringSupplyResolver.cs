@@ -622,6 +622,7 @@ internal sealed class RecursiveAlteringSupplyResolver : IAlteringSupplyResolver
                 }
 
                 recipes = await _altering.RecipesAsync(ct);
+                subPlan = PreferReadyBulk(subPlan, recipes);
                 producer = RefreshProducer(subPlan, recipes);
 
                 if (!producer.Alterable)
@@ -642,13 +643,29 @@ internal sealed class RecursiveAlteringSupplyResolver : IAlteringSupplyResolver
                 Log?.Invoke(
                     $"[재료 해결] 중간 가공을 메인 시설 배치 스케줄러에 위임 · " +
                     $"{subPlan.DisplayName} · {subPlan.FacilityName.Replace(" 시설", "")}");
-                await _dependencyScheduler.RunAsync(
-                    subPlan,
-                    outputBefore,
-                    checked((int)quantity),
-                    this,
-                    ct,
-                    minimumAdditionalQuantity: checked((int)minimum));
+                // Keep the recipe fixed until the scheduler has drained and verified
+                // this batch. Suspended requests retain their exact original plan.
+                long baseline = outputBefore;
+                while (true)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    int remaining = checked((int)(quantity - (baseline - outputBefore)));
+                    int required = checked((int)(minimum - (baseline - outputBefore)));
+                    var batch = recipes.Any(r => r.DisplayName == subPlan.DisplayName && r.ProducedPerWork == 50)
+                        ? NextSupplyBatch(subPlan, remaining)
+                        : subPlan with { TargetQuantity = remaining };
+                    await _dependencyScheduler.RunAsync(
+                        batch, baseline, batch.TargetQuantity, this, ct,
+                        minimumAdditionalQuantity: Math.Min(required, batch.TargetQuantity));
+                    if (batch.TargetQuantity >= required) break;
+                    long after = await _altering.ItemCountAsync(batch.OutputName, ct);
+                    if (after - baseline < batch.TargetQuantity)
+                        throw new InvalidOperationException("중간재료 수령량 미확정 · 다음 배치 등록 중단");
+                    if (after - outputBefore >= minimum) break;
+                    baseline = after;
+                    recipes = await _altering.RecipesAsync(ct);
+                    subPlan = PreferReadyBulk(subPlan, recipes);
+                }
             }
             else
             {
@@ -760,6 +777,20 @@ internal sealed class RecursiveAlteringSupplyResolver : IAlteringSupplyResolver
                     return; // Existing resolver gives the authoritative error later.
 
                 AlteringRecipe producer = SelectProducer(itemName, candidates, shortage);
+                // Pre-gather only proven, directly gatherable inputs. A shortage
+                // estimate alone never authorizes selecting a blocked recipe.
+                if (shortage >= 50 && producer.ProducedPerWork < 50 &&
+                    producer.DisplayName == itemName)
+                {
+                    var bulk = candidates.Where(r => r.DisplayName == itemName &&
+                        r.ProducedPerWork == 50 && !r.Alterable &&
+                        r.Reason == "not_enough_ingredient" && r.MissingIngredients.Count > 0 &&
+                        r.MissingIngredients.All(m => m.Required > 0 && m.DisplayName != itemName &&
+                            !LeatherRawMaterialPolicy.IsExternalRaw(m.DisplayName) &&
+                            !LivingSkillGatheringCatalog.IsQuestOnlyMaterial(m.DisplayName) &&
+                            catalog.Any(g => g.DisplayName == m.DisplayName && g.ToolOk))).ToArray();
+                    if (bulk.Length == 1) producer = bulk[0];
+                }
                 if (producer.MissingIngredients.Count == 0)
                     return;
 
@@ -824,6 +855,25 @@ internal sealed class RecursiveAlteringSupplyResolver : IAlteringSupplyResolver
         return merged.ToArray();
     }
 
+    internal static AlteringPlan NextSupplyBatch(AlteringPlan plan, int remaining)
+    {
+        int target = plan.RecipeCount > 1 && plan.ProducedPerWork < 50 &&
+            plan.FacilityName != "가죽 가공 시설"
+            ? Math.Min(remaining, checked(8 * plan.ProducedPerWork)) : remaining;
+        return plan with { TargetQuantity = target };
+    }
+
+    internal static AlteringPlan PreferReadyBulk(AlteringPlan plan, IReadOnlyList<AlteringRecipe> recipes)
+    {
+        RefreshProducer(plan, recipes); // reject changed row count, order or facility
+        if (plan.RecipeCount < 2 || plan.ProducedPerWork >= 50) return plan;
+        var rows = recipes.Where(x => x.DisplayName == plan.DisplayName).ToArray();
+        var bulk = rows.Where(x => x.Alterable && x.ProducedPerWork == 50 &&
+            AlteringFacilityResolver.Resolve(x) == plan.FacilityName).ToArray();
+        if (bulk.Length != 1) return plan;
+        return plan with { RecipeOrdinal = ProducerOrdinal(bulk[0], rows), ProducedPerWork = 50 };
+    }
+
     internal static int ProducerOrdinal(AlteringRecipe selected, IReadOnlyList<AlteringRecipe> candidates)
     {
         int ordinal = 0;
@@ -872,6 +922,7 @@ internal sealed class RecursiveAlteringSupplyResolver : IAlteringSupplyResolver
             var ranked = exact.Where(x => x.Alterable ||
                     (x.Reason == "not_enough_ingredient" && x.MissingIngredients.Count > 0))
                 .OrderByDescending(x => x.Alterable)
+                .ThenByDescending(x => x.Alterable && x.ProducedPerWork == 50)
                 .ThenBy(Shortfall)
                 .ThenByDescending(x => x.ProducedPerWork)
                 .ToArray();

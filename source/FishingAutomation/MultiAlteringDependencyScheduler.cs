@@ -81,6 +81,7 @@ internal sealed class MultiAlteringDependencyScheduler : IAlteringDependencySche
     }
 
     internal event Action<string>? Log;
+    internal event Action<AlteringPlan, int>? SupplyRegistered;
 
     internal MultiAlteringDependencyScheduler(
         IAlteringData data,
@@ -386,6 +387,7 @@ internal sealed class MultiAlteringDependencyScheduler : IAlteringDependencySche
                     int registrationsBefore = automation.ConfirmedRegistrationsThisRun;
                     var result = await automation.RunBatchAsync(job, slotBudget, token);
                     int registered = automation.ConfirmedRegistrationsThisRun - registrationsBefore;
+                    if (registered > 0) SupplyRegistered?.Invoke(job, automation.QueuedWorks);
                     _laneState?.NoteRegistration(
                         job,
                         FacilityLaneOwner.Intermediate,
