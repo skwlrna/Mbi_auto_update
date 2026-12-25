@@ -16,7 +16,8 @@ permissions:
 
 jobs:
   korean-ocr-and-behavior:
-    runs-on: windows-latest
+    # Match ci.yml for Korean OCR Features-on-Demand and the same incident replay.
+    runs-on: windows-2022
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
