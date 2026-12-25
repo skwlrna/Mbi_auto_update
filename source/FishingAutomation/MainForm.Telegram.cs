@@ -20,8 +20,14 @@ public sealed partial class MainForm
         }
         switch (command)
         {
+            case "/detail":
             case "/status":
             case "상태":
+                if (command != "/detail")
+                {
+                    string? compact = GetCompactAlteringStatus();
+                    if (compact is not null) return compact;
+                }
                 string summary = GetRemoteStatus();
                 string alteringDetail = await GetMultiAlteringTelegramDetailsAsync();
                 string craftingDetail = GetCraftingTelegramDetails();

@@ -12,12 +12,13 @@ internal static class TelegramCommandParser
         string raw = text?.Trim() ?? "";
         if (raw.Equals("상태", StringComparison.Ordinal))
             return "/status";
+        if (raw.Equals("상세", StringComparison.Ordinal)) return "/detail";
         if (raw.StartsWith("가공 ", StringComparison.Ordinal))
             return raw;
         if (!raw.StartsWith('/'))
             return null;
         string command = raw.Split(' ', 2)[0].Split('@', 2)[0].ToLowerInvariant();
-        return command is "/status" or "/stop" or "/restart" or
+        return command is "/status" or "/detail" or "/stop" or "/restart" or
             "/help" or "/item" or "/itemreset" ? command : null;
     }
 
