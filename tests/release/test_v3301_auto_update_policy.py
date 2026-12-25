@@ -40,10 +40,10 @@ class V3301ProductionReleaseSafety(unittest.TestCase):
     def test_version_and_real_game_state_are_explicit(self):
         current = read("source/FishingAutomation/UpdateManager.cs")
         project = read("source/FishingAutomation/FishingAutomation.csproj")
-        if 'CurrentVersion = "V3.3.82"' in current:
-            expected = ("3.3.82", "3.3.82.0", "3.3.82.0")
-            workflow = read(".github/workflows/release-v3382-auto-update.yml")
-            for marker in ("gh release create V3.3.82",
+        if 'CurrentVersion = "V3.3.83"' in current:
+            expected = ("3.3.83", "3.3.83.0", "3.3.83.0")
+            workflow = read(".github/workflows/release-v3383-auto-update.yml")
+            for marker in ("gh release create V3.3.83",
                            "tests/altering/Regression.csproj",
                            "No successful production CI for current main SHA"):
                 self.assertIn(marker, workflow)
@@ -428,7 +428,7 @@ class V3301ProductionReleaseSafety(unittest.TestCase):
         self.assertEqual(auth["version"], "V3.3.01")
         self.assertEqual(auth["purpose"],
                          "medicine_consecutive_filter_reuse_and_replace_text")
-        self.assertIn("수정하고 배포해", auth["request"])
+        self.assertIn("수정 다 되면 배포까지해", auth["request"])
         self.assertGreater(auth["sourcePullRequest"], 0)
         self.assertFalse(auth["realGameTested"])
         for key in ("rollbackProvided","mainCiRequired","offlineRegressionRequired",
