@@ -172,6 +172,11 @@ internal static class AlteringScreenOnsiteCachePolicy
         => managedReceipt ? null : facilityName;
 }
 
+internal interface IAlteringRegistrationProbe
+{
+    Func<CancellationToken, Task<bool>>? RegistrationObserved { set; }
+}
+
 internal interface IAlteringCoordinatorQueueScreen
 {
     Task QueueAsync(
@@ -1006,45 +1011,66 @@ internal sealed class AlteringAutomation
                         ReservedWings += 5;
                     };
 
-                    if (_facilityState is not null)
+                    // This hint only shortens the optional prompt watch. The normal
+                    // post-guard verification below remains the registration authority.
+                    var probe = _screen as IAlteringRegistrationProbe;
+                    if (probe is not null)
+                        probe.RegistrationObserved = async token =>
+                        {
+                            IReadOnlyList<AlteringWork> observed;
+                            try { observed = await _data.WorksAsync(token); }
+                            catch (InvalidDataException) { return false; }
+                            catch (TimeoutException) { return false; }
+                            return observed.Count(w => w.FacilityName == plan.FacilityName) == currentFacilityCount + 1 &&
+                                Matching(observed, plan).Count() == previous + 1;
+                        };
+                    try
                     {
-                        if (_screen is not IAlteringCoordinatorQueueScreen coordinatorScreen)
-                            throw new InvalidOperationException(
-                                "다중가공 중간관리자 시설 지시를 현재 가공 화면이 지원하지 않습니다.");
+                        if (_facilityState is not null)
+                        {
+                            if (_screen is not IAlteringCoordinatorQueueScreen coordinatorScreen)
+                                throw new InvalidOperationException(
+                                    "다중가공 중간관리자 시설 지시를 현재 가공 화면이 지원하지 않습니다.");
 
-                        AlteringFacilityEntryDirective directive =
-                            _facilityState.QueueDirectiveFor(plan.FacilityName);
-                        Log?.Invoke(
-                            $"[자동 가공] 중간관리자 시설 지시 · {plan.ScreenTitle} · {directive}");
-                        try
-                        {
-                            await coordinatorScreen.QueueAsync(
-                                plan,
-                                directive,
-                                reserveCallback,
-                                ct);
-                        }
-                        catch (Exception conflict) when (
-                            AlteringCoordinatorFacilityMismatchException.IsForFacility(
-                                conflict, plan.FacilityName))
-                        {
-                            _facilityState.InvalidateOnsite(
-                                $"상세 OCR/현장확정 충돌 · {plan.DisplayName} · " +
-                                $"기존 지시={directive} · 하위 임의 재이동 금지");
+                            AlteringFacilityEntryDirective directive =
+                                _facilityState.QueueDirectiveFor(plan.FacilityName);
                             Log?.Invoke(
-                                $"[자동 가공] 중간관리자 현장 판단 충돌 수신 · " +
-                                $"{plan.ScreenTitle} · {conflict.Message} · 추가 입력 없이 정지");
-                            throw;
+                                $"[자동 가공] 중간관리자 시설 지시 · {plan.ScreenTitle} · {directive}");
+                            try
+                            {
+                                await coordinatorScreen.QueueAsync(
+                                    plan,
+                                    directive,
+                                    reserveCallback,
+                                    ct);
+                            }
+                            catch (Exception conflict) when (
+                                AlteringCoordinatorFacilityMismatchException.IsForFacility(
+                                    conflict, plan.FacilityName))
+                            {
+                                _facilityState.InvalidateOnsite(
+                                    $"상세 OCR/현장확정 충돌 · {plan.DisplayName} · " +
+                                    $"기존 지시={directive} · 하위 임의 재이동 금지");
+                                Log?.Invoke(
+                                    $"[자동 가공] 중간관리자 현장 판단 충돌 수신 · " +
+                                    $"{plan.ScreenTitle} · {conflict.Message} · 추가 입력 없이 정지");
+                                throw;
+                            }
+                        }
+                        else
+                        {
+                            await _screen.QueueAsync(plan, reserveCallback, ct);
                         }
                     }
-                    else
+                    finally
                     {
-                        await _screen.QueueAsync(plan, reserveCallback, ct);
+                        if (probe is not null) probe.RegistrationObserved = null;
                     }
 
                     await VerifyRegistrationAsync(async token =>
                     {
-                        int count = Matching(await _data.WorksAsync(token), plan).Count();
+                        works = await _data.WorksAsync(token);
+                        int count = Matching(works, plan).Count();
                         if (count > previous + 1)
                             throw new InvalidOperationException(
                                 "동시에 다른 가공 작업이 등록되어 수량을 확정할 수 없습니다.");
@@ -1067,7 +1093,8 @@ internal sealed class AlteringAutomation
                     Log?.Invoke(
                         $"[자동 가공] 일괄 등록 진행 {queuedThisBatch}/{batchGoal} · 전체 {QueuedWorks}/{plan.RequiredWorks} · {plan.DisplayName}");
 
-                    works = await _data.WorksAsync(ct);
+                    // Reuse the verified snapshot for reporting only. Each next input
+                    // still reads the live queue and activity independently.
                     await ReportProgressAsync(works, plan, baseline, initialExistingCount, "재료 정상", ct);
                 }
 
@@ -1105,7 +1132,7 @@ internal sealed class AlteringAutomation
                 return AlteringRunResult.BatchQueued;
             }
 
-            await _delay(TimeSpan.FromSeconds(Math.Clamp(remaining, 2, 30)), ct);
+            await _delay(TimeSpan.FromSeconds(Math.Clamp(remaining, 1, 30)), ct);
         }
     }
 
@@ -1603,12 +1630,12 @@ internal sealed class AlteringAutomation
         // Normal registrations usually appear in CLI almost immediately. Probe quickly
         // for the first two seconds, then fall back to the proven 1s polling path so
         // slow/loading environments keep the previous safety margin.
-        const int fastAttempts = 8;
+        const int fastAttempts = 9;
         for (int i = 0; i < fastAttempts; i++)
         {
             ct.ThrowIfCancellationRequested();
             if (await condition(ct)) return;
-            await _delay(TimeSpan.FromMilliseconds(250), ct);
+            await _delay(i < 2 ? TimeSpan.FromMilliseconds(100) : TimeSpan.FromMilliseconds(250), ct);
         }
 
         await VerifyAsync(
@@ -1625,6 +1652,14 @@ internal sealed class AlteringAutomation
         TimeSpan? pollDelay = null)
     {
         TimeSpan delay = pollDelay ?? TimeSpan.FromSeconds(5);
+        // Receipt updates often arrive just after the first observation.
+        // Add two early checks without reducing the original slow-server window.
+        for (int early = 0; early < 2; early++)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (await condition(ct)) return;
+            await _delay(TimeSpan.FromMilliseconds(250), ct);
+        }
         for (int i = 0; i < _verificationAttempts; i++)
         {
             ct.ThrowIfCancellationRequested();

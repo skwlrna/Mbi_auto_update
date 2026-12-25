@@ -3,7 +3,7 @@ using FishingAutomation;
 
 namespace DungeonVisionBot;
 
-internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueueScreen, IAlteringCoordinatorReceiptScreen, IAlteringReceiptBoundaryScreen, IAlteringRecoveryScreen, IAlteringCoordinatorStallRecoveryScreen, IAlteringFieldExitScreen
+internal sealed class AlteringScreen : IAlteringScreen, IAlteringRegistrationProbe, IAlteringCoordinatorQueueScreen, IAlteringCoordinatorReceiptScreen, IAlteringReceiptBoundaryScreen, IAlteringRecoveryScreen, IAlteringCoordinatorStallRecoveryScreen, IAlteringFieldExitScreen
 {
     private readonly ProductionUiRuntime _ui;
     private readonly ProductionStageMachine _stage = new("가공");
@@ -1637,7 +1637,24 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueu
                         directive, HasFacilityMoveButtonVisual(before)))
                     Fail(before, "목록 이동 전 가공 시설 확인 실패");
                 _ui.DragFresh(bottom ? lower : upper, bottom ? upper : lower, 460, ct);
-                await Task.Delay(620, ct);
+                await Task.Delay(300, ct);
+                // Only advance early when both post-drag frames still match the
+                // original end page. Movement keeps the original settling window.
+                bool unchanged;
+                using (var early = Capture(ct))
+                {
+                    var list = new Rectangle(162, 402, 476, 530);
+                    unchanged = ProductionUiRuntime.MeasureVisualChangeRatio(before, early, list) < 0.010;
+                    if (unchanged)
+                    {
+                        await Task.Delay(100, ct);
+                        using var stable = Capture(ct);
+                        unchanged = ProductionUiRuntime.MeasureVisualChangeRatio(early, stable, list) < 0.010 &&
+                            ProductionUiRuntime.MeasureVisualChangeRatio(before, stable, list) < 0.010;
+                        if (!unchanged) await Task.Delay(220, ct);
+                    }
+                    else await Task.Delay(320, ct);
+                }
                 using var after = Capture(ct);
                 if (HasBottomConfirmationModal(after) ||
                     await FindFacilityHeaderAsync(after, plan.ScreenTitle, ct) is null ||
@@ -1668,11 +1685,17 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueu
                 HasVerifiedFacilityEntryScreen(latest) &&
                 !HasBottomConfirmationModal(latest) &&
                 await FindFacilityHeaderAsync(latest, plan.ScreenTitle, ct) is not null, ct);
-        await Task.Delay(350, ct);
+        await Task.Delay(150, ct);
 
         bool detailConfirmed;
         using (var popup = Capture(ct))
             detailConfirmed = await IsRecipeDetailStructureAsync(popup, ct);
+        if (!detailConfirmed)
+        {
+            await Task.Delay(200, ct);
+            using var settledDetail = Capture(ct);
+            detailConfirmed = await IsRecipeDetailStructureAsync(settledDetail, ct);
+        }
 
         if (!detailConfirmed)
         {
@@ -2200,12 +2223,14 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueu
         return titleMatched && weeklyMatched && confirmMatched;
     }
 
+    public Func<CancellationToken, Task<bool>>? RegistrationObserved { private get; set; }
+
     private Task HandleOptionalMaterialTransferPromptAsync(CancellationToken ct)
         => RunMaterialTransferPromptAsync(
             Capture, IsExactMaterialTransferPromptAsync, _ui.ClickFresh,
             (milliseconds, token) => Task.Delay(milliseconds, token),
             (frame, message) => _ui.Failure(frame, message + " 추가 입력 없이 정지합니다."),
-            message => Log?.Invoke(message), ct);
+            message => Log?.Invoke(message), ct, RegistrationObserved);
 
     // Execute the same control flow in regression tests without constructing
     // a window/input driver. Production always supplies the guarded runtime.
@@ -2216,7 +2241,8 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueu
         Func<int, CancellationToken, Task> delay,
         Func<Bitmap, string, Exception> failure,
         Action<string> log,
-        CancellationToken ct)
+        CancellationToken ct,
+        Func<CancellationToken, Task<bool>>? registrationObserved = null)
     {
         // Run ONLY after exactly one verified free process click; never retry
         // that click here. A normal registration has no transfer popup.
@@ -2228,7 +2254,25 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueu
             ct.ThrowIfCancellationRequested();
             await delay(200, ct);
             using var observed = capture(ct);
-            if (!HasMaterialTransferModalVisual(observed)) continue;
+            if (!HasMaterialTransferModalVisual(observed))
+            {
+                if (registrationObserved is null || attempt is not (0 or 2)) continue;
+                // A delayed popup wins over a queue observation. Never authorize
+                // a second process click from this optional read.
+                if (!await registrationObserved(ct)) continue;
+                ct.ThrowIfCancellationRequested();
+                using var latest = capture(ct);
+                if (!HasMaterialTransferModalVisual(latest))
+                {
+                    if (HasBottomConfirmationModal(latest)) continue;
+                    log("[자동 가공] 해당 품목 및 시설 등록 +1 확인 · 전송 팝업 대기 종료");
+                    return;
+                }
+                using (var graphics = Graphics.FromImage(first))
+                    graphics.DrawImageUnscaled(latest, 0, 0);
+                present = true;
+                break;
+            }
             using (var g = Graphics.FromImage(first))
                 g.DrawImageUnscaled(observed, 0, 0);
             present = true;
@@ -2385,7 +2429,7 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueu
             while (AlteringTravelActivityPolicy.IsWithinManagedPreInputTravelWait(
                        travelWait.Elapsed))
             {
-                await Task.Delay(600, ct);
+                await Task.Delay(300, ct);
                 ct.ThrowIfCancellationRequested();
                 var fresh = await _cli.GetActivityAsync(ct);
                 activity = fresh.Success ? GatheringQueries.ParseActivity(fresh) : null;
@@ -2548,7 +2592,8 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueu
         {
             // Keep the coordinator's authority through the entire recipe-selection
             // chain (fixed card, retry, medicine, cached center).
-            await RequireManagedIdleAsync(plan, directive, "품목 선택 전", ct);
+            // SelectRecipeAsync begins with the fresh managed idle check.
+            // Do not issue two consecutive get_activity calls without an intervening action.
             await SelectRecipeAsync(plan, directive, ct);
             Point visualActionCenter = Point.Empty;
             bool restartAfterRemoteRecovery = false;
@@ -2633,7 +2678,7 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueu
 
                 if (pass == 0)
                 {
-                    await Task.Delay(200, ct);
+                    await Task.Delay(100, ct);
                     continue;
                 }
 
@@ -3278,7 +3323,12 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueu
              attempt++)
         {
             ct.ThrowIfCancellationRequested();
-            await Task.Delay(attempt < 20 ? 200 : 500, ct);
+            // Keep the 120-poll single-run travel budget. Managed travel
+            // uses an elapsed-time deadline independent of the poll count.
+            int pollMs = managedTravelClock is null
+                ? (attempt < 20 ? 200 : 500)
+                : (attempt < 20 ? 150 : 300);
+            await Task.Delay(pollMs, ct);
 
             // V3.1.69 F9: AFTER the first popup Space, test actual movement
             // BEFORE doing any modal/green-HUD OCR or authorizing a retry.
@@ -4395,7 +4445,7 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringCoordinatorQueu
             bool structure = HasVerifiedFacilityEntryScreen(frame);
             bool exactFacility = structure &&
                 await _ui.Ocr.FindAlteringFacilityHeaderAsync(frame, plan.ScreenTitle, ct) is not null;
-            bool blocked = HasManagedKEntryBlockingModal(frame) ||
+            bool blocked = !exactFacility || HasManagedKEntryBlockingModal(frame) ||
                            HasBottomConfirmationModal(frame) ||
                            await IsFacilityTravelDialogAsync(frame, ct);
             stableFrames = exactFacility && !blocked ? stableFrames + 1 : 0;

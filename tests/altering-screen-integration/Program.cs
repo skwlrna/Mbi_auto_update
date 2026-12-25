@@ -2027,7 +2027,7 @@ try
     Check(Has(ScreenCalls("HandleOptionalMaterialTransferPromptAsync", 1),
               "RunMaterialTransferPromptAsync"),
         "production transfer adapter runs the behavior-tested control flow");
-    var transferCalls = ScreenCalls("RunMaterialTransferPromptAsync", 7);
+    var transferCalls = ScreenCalls("RunMaterialTransferPromptAsync", 8);
     Check(Has(transferCalls, "MaterialTransferCheckboxChanged") &&
           Count(transferCalls, "MaterialTransferCheckboxLooksSelected") >= 4 &&
           Has(transferCalls, "HasMaterialTransferModalVisual"),
