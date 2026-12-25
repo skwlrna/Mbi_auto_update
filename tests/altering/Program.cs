@@ -29,6 +29,19 @@ foreach (var (material75, skill75, node75) in new[]
     var b3371 = a3371 with { ProducedPerWork = 2 };
     var ready3371 = a3371 with { Alterable = true, Reason = null,
         MissingIngredients = Array.Empty<AlteringIngredient>() };
+    var small = ready3371 with { ProducedPerWork = 3 };
+    var bulk = ready3371 with { ProducedPerWork = 50 };
+    var pair = new[] { small, bulk };
+    var smallPlan = new AlteringPlan(lane3371, "옷감", 270, 3, false, 1) { RecipeCount = 2 };
+    Check(RecursiveAlteringSupplyResolver.SelectProducer("옷감", pair, 270) == bulk, "ready bulk first");
+    var firstBatch = RecursiveAlteringSupplyResolver.NextSupplyBatch(smallPlan, 270);
+    var upgraded = RecursiveAlteringSupplyResolver.PreferReadyBulk(smallPlan, pair);
+    Check(firstBatch.RequiredWorks == 8 && firstBatch.TargetQuantity == 24 &&
+        upgraded.RecipeOrdinal == 2 && upgraded.ProducedPerWork == 50 &&
+        RecursiveAlteringSupplyResolver.NextSupplyBatch(upgraded, 246).RequiredWorks == 5 &&
+        smallPlan.ProducedPerWork == 3, "reselect after verified receipt without mutating in-flight work");
+    Check(RecursiveAlteringSupplyResolver.PreferReadyBulk(smallPlan,
+        new[] { small, bulk with { Alterable = false } }) == smallPlan, "blocked bulk remains unavailable");
     var rows3371 = new[] { a3371, b3371 };
     var pick3371 = RecursiveAlteringSupplyResolver.SelectProducer("옷감", rows3371, 45);
     Check(RecursiveAlteringSupplyResolver.ProducerOrdinal(pick3371, rows3371) == 2,

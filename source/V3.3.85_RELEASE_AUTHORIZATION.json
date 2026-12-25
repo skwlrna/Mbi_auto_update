@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "version": "V3.3.85",
+  "purpose": "intermediate_bulk_recipe",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "수정하고 배포해",
+  "scope": "하위 재료 50개 제법 우선 선택 및 상세 표시",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true,
+  "originalRequest": "수정하고 배포해"
+}

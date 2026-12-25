@@ -7,6 +7,13 @@ public sealed partial class MainForm
     private readonly List<string> _alteringStatusOrder = new();
     private readonly Dictionary<string, MultiAlteringTelegramItem> _multiTelegramItems =
         new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _supplyDetails = new();
+    private string SupplyDetails()
+    {
+        if (InvokeRequired) return (string)Invoke(new Func<string>(SupplyDetails));
+        return _supplyDetails.Count == 0 ? "" :
+            "\n\n하위 재료 · 시설별 최근 등록\n" + string.Join("\n", _supplyDetails.Values);
+    }
     private string _multiTelegramLastAction = "다중가공 준비";
     private DateTimeOffset _multiTelegramLastActionAt;
 
@@ -18,6 +25,7 @@ public sealed partial class MainForm
         _alteringStatusItems.Clear();
         _alteringStatusOrder.Clear();
         _multiTelegramItems.Clear();
+        _supplyDetails.Clear();
         _multiTelegramLastAction = "F9 다중가공 시작 / 계획 준비";
         _multiTelegramLastActionAt = DateTimeOffset.Now;
         var now = DateTimeOffset.Now;
@@ -139,6 +147,7 @@ public sealed partial class MainForm
         if (snapshot is null)
             return "";
 
+        string supply = compact ? "" : SupplyDetails();
         IReadOnlyList<AlteringWork>? works = null;
         string? issue = null;
         DateTimeOffset observedAt = DateTimeOffset.Now;
@@ -176,7 +185,7 @@ public sealed partial class MainForm
                 recipes = AlteringQueries.ParseRecipes(response);
         }
         catch (Exception) { /* CLI recipe evidence unavailable; do not guess. */ }
-        return MultiAlteringTelegramStatus.Format(snapshot, works, observedAt, issue, recipes);
+        return MultiAlteringTelegramStatus.Format(snapshot, works, observedAt, issue, recipes) + supply;
     }
 
     // Read the current UI snapshot only. Live recipe and facility queries belong to /detail.
