@@ -3,11 +3,12 @@
   "version": "V3.3.83",
   "purpose": "altering_speed_and_status",
   "approvedBy": "user_direct_request_in_conversation",
-  "request": "수정 다 되면 배포까지해",
+  "request": "수정하고 배포해",
   "scope": "가공 등록·수령·이동 대기 최적화 및 텔레그램 상태 요약",
   "realGameTested": false,
   "rollbackProvided": true,
   "offlineRegressionRequired": true,
   "mainCiRequired": true,
-  "postUpdateGameTestingPending": true
+  "postUpdateGameTestingPending": true,
+  "originalRequest": "수정 다 되면 배포까지해"
 }
