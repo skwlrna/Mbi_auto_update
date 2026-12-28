@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "version": "V3.3.86",
+  "purpose": "altering_queue_and_stage_recovery",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "수정하고 배포해",
+  "scope": "다중가공 만석 수령 우선 및 채집 보류 후 단계 복귀",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true,
+  "originalRequest": "수정하고 배포해"
+}

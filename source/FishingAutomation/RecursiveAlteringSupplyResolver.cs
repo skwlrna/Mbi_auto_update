@@ -364,7 +364,16 @@ internal sealed class RecursiveAlteringSupplyResolver : IAlteringSupplyResolver
             var coordinator = new MultiGatheringCoordinator(
                 _gathering, _gatheringScreen, _delay, _verificationAttempts, _managerState);
             coordinator.Log += text => Log?.Invoke(text);
-            await coordinator.RunAsync(multiGather, ct);
+            try
+            {
+                await coordinator.RunAsync(multiGather, ct);
+            }
+            catch (GatheringBagCapacityException)
+            {
+                _managerState?.BeginStage(LifeSkillStage.Altering,
+                    "가방 무게 제한 · 채집 보류 후 가공 재검증");
+                throw;
+            }
             _managerState?.BeginStage(LifeSkillStage.Altering,
                 "다중 원재료 채집 완료 · 가공 복귀 시 재검증");
         }
@@ -437,7 +446,16 @@ internal sealed class RecursiveAlteringSupplyResolver : IAlteringSupplyResolver
         var coordinator = new MultiGatheringCoordinator(
             _gathering, _gatheringScreen, _delay, _verificationAttempts, _managerState);
         coordinator.Log += text => Log?.Invoke(text);
-        await coordinator.RunAsync(multiGather, ct);
+        try
+        {
+            await coordinator.RunAsync(multiGather, ct);
+        }
+        catch (GatheringBagCapacityException)
+        {
+            _managerState?.BeginStage(LifeSkillStage.Altering,
+                "가방 무게 제한 · 채집 보류 후 가공 재검증");
+            throw;
+        }
         _managerState?.BeginStage(LifeSkillStage.Altering,
             "통합 선행 채집 완료 · 가공 재검증");
 
@@ -510,15 +528,24 @@ internal sealed class RecursiveAlteringSupplyResolver : IAlteringSupplyResolver
                 var coordinator = new MultiGatheringCoordinator(
                     _gathering, _gatheringScreen, _delay, _verificationAttempts, _managerState);
                 coordinator.Log += text => Log?.Invoke(text);
-                await coordinator.RunAsync(
-                    new[]
-                    {
-                        new MultiGatheringRequest(
-                            itemName,
-                            fallbackTargetTotal,
-                            sourceRecipe with { AllowPaidButton = false })
-                    },
-                    ct);
+                try
+                {
+                    await coordinator.RunAsync(
+                        new[]
+                        {
+                            new MultiGatheringRequest(
+                                itemName,
+                                fallbackTargetTotal,
+                                sourceRecipe with { AllowPaidButton = false })
+                        },
+                        ct);
+                }
+                catch (GatheringBagCapacityException)
+                {
+                    _managerState?.BeginStage(LifeSkillStage.Altering,
+                        "가방 무게 제한 · 채집 보류 후 가공 재검증");
+                    throw;
+                }
                 _managerState?.BeginStage(LifeSkillStage.Altering,
                     "재귀 원재료 채집 후 가공 복귀");
                 return;
