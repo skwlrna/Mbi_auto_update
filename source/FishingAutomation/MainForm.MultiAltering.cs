@@ -556,7 +556,11 @@ public sealed partial class MainForm
                     }
                 }
 
-                if (initialShortages.Count > 0)
+                // A full facility masks ingredient data even for child recipes.
+                    // Let the scheduler drain completed lanes and re-read live data.
+                    if (preflightWorks.GroupBy(x => x.FacilityName).Any(group => group.Count() >= 8))
+                        _log.Write("[다중가공] 만석 시설 확인 · 통합 선행채집 보류 · 시설별 완료 수령 및 재조회 우선");
+                    else if (initialShortages.Count > 0)
                 {
                     // Avoid sending a food plan with an unverified input route
                     // into the global gather pass. It will instead enter the
