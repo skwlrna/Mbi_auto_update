@@ -56,19 +56,19 @@ class V3275ReleaseSafety(unittest.TestCase):
         # advance to a newer, separately authorized release.
         current = UPDATER.read_text(encoding="utf-8")
         project = PROJECT.read_text(encoding="utf-8")
-        if 'CurrentVersion = "V3.3.86"' in current:
-            for tag, version in [('Version', '3.3.86'),
-                                 ('AssemblyVersion', '3.3.86.0'),
-                                 ('FileVersion', '3.3.86.0')]:
+        if 'CurrentVersion = "V3.3.87"' in current:
+            for tag, version in [('Version', '3.3.87'),
+                                 ('AssemblyVersion', '3.3.87.0'),
+                                 ('FileVersion', '3.3.87.0')]:
                 self.assertIn(f'<{tag}>{version}</{tag}>', project)
-            release_path = ROOT / '.github/workflows/release-v3386-auto-update.yml'
+            release_path = ROOT / '.github/workflows/release-v3387-auto-update.yml'
             self.assertTrue(release_path.exists())
             release_text = release_path.read_text(encoding='utf-8')
             for token in ('No successful production CI for current main SHA',
                           'main changed since CI; abort release',
-                          'MabiAuto_V3.3.86_Windows_Lite.zip.sha256',
-                          'gh release create V3.3.86',
-                          'gh release edit V3.3.86 --draft=false',
+                          'MabiAuto_V3.3.87_Windows_Lite.zip.sha256',
+                          'gh release create V3.3.87',
+                          'gh release edit V3.3.87 --draft=false',
                           'waitingForDependency.Remove'):
                 if token == 'waitingForDependency.Remove':
                     self.assertIn(token, (ROOT / 'source/FishingAutomation/MultiAlteringCoordinator.cs').read_text(encoding='utf-8'))
@@ -84,8 +84,8 @@ class V3275ReleaseSafety(unittest.TestCase):
             self.assertIn(r'start "" "%~dp0release\MabiAuto.exe"', start)
             self.assertIn("Legacy EXE alias differs", release_text)
             authorization = json.loads(
-                (ROOT / 'source/V3.3.86_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
-            self.assertEqual(authorization['purpose'], 'altering_queue_and_stage_recovery')
+                (ROOT / 'source/V3.3.87_RELEASE_AUTHORIZATION.json').read_text(encoding='utf-8'))
+            self.assertEqual(authorization['purpose'], 'fishing_and_idle_optimization')
             self.assertEqual(authorization['request'], '수정하고 배포해')
             self.assertIs(authorization['realGameTested'], False)
             self.assertIs(authorization['mainCiRequired'], True)

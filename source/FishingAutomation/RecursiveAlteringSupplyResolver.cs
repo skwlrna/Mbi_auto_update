@@ -744,6 +744,9 @@ internal sealed class RecursiveAlteringSupplyResolver : IAlteringSupplyResolver
         var recipes = await _altering.RecipesAsync(ct);
         var requests = new List<MultiGatheringRequest>();
         var virtualAvailable = new Dictionary<string, long>(StringComparer.Ordinal);
+        // A planning pass sends no game inputs. Keep the original counts separate
+        // from virtual consumption. Execution must still re-read actual stock.
+        var originalStock = new Dictionary<string, long>(StringComparer.Ordinal);
         var planningPath = new HashSet<string>(StringComparer.Ordinal);
 
         async Task<long> TakeAvailableAsync(string itemName, long demand)
@@ -751,6 +754,7 @@ internal sealed class RecursiveAlteringSupplyResolver : IAlteringSupplyResolver
             if (!virtualAvailable.TryGetValue(itemName, out long available))
             {
                 available = await _altering.ItemCountAsync(itemName, ct);
+                originalStock[itemName] = available;
                 virtualAvailable[itemName] = available;
             }
 
@@ -784,7 +788,7 @@ internal sealed class RecursiveAlteringSupplyResolver : IAlteringSupplyResolver
                 if (!gatherable.ToolOk)
                     throw new InvalidOperationException($"{itemName} 채집 도구가 없거나 내구도가 부족합니다.");
 
-                long currentNow = await _altering.ItemCountAsync(itemName, ct);
+                long currentNow = originalStock[itemName];
                 requests.Add(new MultiGatheringRequest(
                     itemName,
                     checked(currentNow + shortage),
@@ -872,7 +876,7 @@ internal sealed class RecursiveAlteringSupplyResolver : IAlteringSupplyResolver
         var merged = new List<MultiGatheringRequest>();
         foreach (var group in requests.GroupBy(x => x.DisplayName, StringComparer.Ordinal))
         {
-            long current = await _altering.ItemCountAsync(group.Key, ct);
+            long current = originalStock[group.Key];
             long additional = checked(group.Sum(x => Math.Max(0, x.TargetTotal - current)));
             merged.Add(new MultiGatheringRequest(
                 group.Key,

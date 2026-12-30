@@ -96,6 +96,8 @@ public sealed class RuntimeErrorUploader
         }
     }
 
+    private DateTimeOffset _lastGaugeReport = DateTimeOffset.MinValue;
+
     public async Task UploadAlertAsync(RuntimeErrorReport report, bool requestedScreenshot = true)
     {
         var settings = LoadSettings();
@@ -111,11 +113,16 @@ public sealed class RuntimeErrorUploader
         await _uploadGate.WaitAsync();
         try
         {
+            bool gaugeDelay = report.Title == "낚시 매크로 진행 정지 감지" &&
+                report.Detail.Contains("게이지 감지", StringComparison.Ordinal);
+            if (gaugeDelay && report.Time >= _lastGaugeReport &&
+                report.Time - _lastGaugeReport < TimeSpan.FromMinutes(3)) return;
             string safeTitle = SanitizePathPart(report.Title);
             string unique = Guid.NewGuid().ToString("N")[..6];
             string folder = $"runtime-errors/{report.Time:yyyy-MM-dd}/{report.Time:yyyyMMdd_HHmmss_fff}_{safeTitle}_{unique}";
             string branch = string.IsNullOrWhiteSpace(settings.Branch) ? "main" : settings.Branch.Trim();
 
+            byte[]? incidentImage = requestedScreenshot && settings.SendScreenshot ? CaptureGameWindowPng() : null;
             var summary = new
             {
                 schema = 1,
@@ -155,11 +162,12 @@ public sealed class RuntimeErrorUploader
 
             if (requestedScreenshot && settings.SendScreenshot)
             {
-                byte[]? screenshot = CaptureGameWindowPng();
+                byte[]? screenshot = incidentImage;
                 if (screenshot is not null)
                     await PutFileAsync(repo, branch, token, $"{folder}/screen.png", screenshot, $"runtime screenshot: {report.Title}");
             }
 
+            if (gaugeDelay) _lastGaugeReport = report.Time;
             _log.Write($"[에러전송] 업로드 완료: {repo}/{folder}");
         }
         catch (Exception ex)
