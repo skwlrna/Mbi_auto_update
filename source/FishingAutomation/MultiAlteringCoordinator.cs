@@ -601,12 +601,14 @@ internal sealed class MultiAlteringBoundaryStopException : OperationCanceledExce
 
 internal sealed class MultiAlteringCoordinator
 {
-    internal static int IdlePollSeconds(long remaining, bool stable) => remaining switch
+    internal static int IdlePollSeconds(long waitSeconds, bool stable) => !stable
+        ? (int)Math.Clamp(waitSeconds, 1, 10)
+        : waitSeconds switch
     {
         <= 10 => 1,
         < 60 => 3,
-        >= 1800 when stable => 60,
-        >= 600 when stable => 30,
+        >= 1800 => 60,
+        >= 600 => 30,
         _ => 10
     };
     private readonly FacilityLaneState? _laneState;

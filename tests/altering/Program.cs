@@ -8,7 +8,8 @@ void Check(bool ok, string label) { if (!ok) throw new Exception(label); checks+
 Check(new long[] { 1, 10, 11, 59, 60, 599, 600, 1799, 1800 }
     .Select(t => MultiAlteringCoordinator.IdlePollSeconds(t, true))
     .SequenceEqual(new[] { 1, 1, 3, 3, 10, 10, 30, 30, 60 }) &&
-    MultiAlteringCoordinator.IdlePollSeconds(2000, false) == 10,
+    MultiAlteringCoordinator.IdlePollSeconds(2000, false) == 10 &&
+    MultiAlteringCoordinator.IdlePollSeconds(5, false) == 5,
     "adaptive stable polling and guarded retry ceiling");
 
 foreach (var (material75, skill75, node75) in new[]
