@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "version": "V3.3.87",
+  "purpose": "fishing_and_idle_optimization",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "수정하고 배포해",
+  "scope": "낚시 인식 및 다중가공 대기·재고 조회 최적화, 재시작 안내 감지",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true,
+  "originalRequest": "수정하고 배포해"
+}

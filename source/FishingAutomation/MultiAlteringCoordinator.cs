@@ -531,7 +531,7 @@ internal sealed class MultiAlteringFacilityEfficiencyTracker
     // Within a readiness class older unserved lanes go first (stable tie-break).
     internal IReadOnlyList<string> Order(
         IReadOnlyList<string> selectedFacilities,
-        bool optimize)
+        bool optimize, Func<string, bool>? onsite = null)
     {
         if (!optimize) return selectedFacilities.ToArray();
         static int Rank(string readiness) => readiness switch
@@ -550,6 +550,7 @@ internal sealed class MultiAlteringFacilityEfficiencyTracker
             })
             .OrderBy(x => Rank(x.Entry.State))
             .ThenByDescending(x => x.Entry.ReadyWaitPasses)
+            .ThenByDescending(x => onsite?.Invoke(x.Facility) == true)
             .ThenBy(x => x.Index)
             .Select(x => x.Facility).ToArray();
     }
@@ -600,6 +601,16 @@ internal sealed class MultiAlteringBoundaryStopException : OperationCanceledExce
 
 internal sealed class MultiAlteringCoordinator
 {
+    internal static int IdlePollSeconds(long waitSeconds, bool stable) => !stable
+        ? (int)Math.Clamp(waitSeconds, 1, 10)
+        : waitSeconds switch
+    {
+        <= 10 => 1,
+        < 60 => 3,
+        >= 1800 => 60,
+        >= 600 => 30,
+        _ => 10
+    };
     private readonly FacilityLaneState? _laneState;
     private readonly FacilityLaneOwner _laneOwner;
     private readonly Func<DateTimeOffset> _now;
@@ -1008,7 +1019,7 @@ internal sealed class MultiAlteringCoordinator
                     readQuarantined: ReadQuarantine.HasUnverified(facility));
             }
             var facilityOrder = Efficiency.Order(orderedFacilities,
-                _optimizeFacilityOrder);
+                _optimizeFacilityOrder, f => _laneState?.IsOnsiteConfirmed(f) == true);
             if (initialVacantSeedPending.Count > 0 && readRecipes is not null)
             {
                 // Read-only order preference, not action authorization: first
@@ -1606,7 +1617,12 @@ internal sealed class MultiAlteringCoordinator
                 .Select(x => x.RemainingSeconds)
                 .DefaultIfEmpty(5)
                 .Min();
-            int nextCheckSeconds = (int)Math.Clamp(waitSeconds, 1, 10);
+            bool stable = _optimizeFacilityOrder && held.Count == 0 &&
+                waitingForDependency.Count == 0 && stalledFacilities.Count == 0 &&
+                navigationFailures.Count == 0 && shouldYield is null &&
+                remainingFacilities.All(f => !ReadQuarantine.HasUnverified(f) &&
+                    active.Any(w => w.FacilityName == f && w.State == "InProgress" && !w.IsCompleted));
+            int nextCheckSeconds = IdlePollSeconds(waitSeconds, stable);
             // Waiting slots may become active before a remaining time is available.
             if (active.Any(w => !w.IsCompleted) && !active.Any(w => w.State == "InProgress"))
                 nextCheckSeconds = Math.Min(nextCheckSeconds, 2);

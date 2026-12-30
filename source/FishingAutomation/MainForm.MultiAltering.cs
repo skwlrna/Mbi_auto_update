@@ -4,6 +4,24 @@ namespace FishingAutomation;
 
 public sealed partial class MainForm
 {
+    private static async Task<bool> HasLongSessionNoticeAsync()
+    {
+        try
+        {
+            nint handle = WindowTools.FindRequiredGameWindow();
+            if (handle == 0) return false;
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            using var frame = new WindowCapture().CaptureClient(handle);
+            var region = new Rectangle(frame.Width / 5, frame.Height / 24,
+                frame.Width * 3 / 5, frame.Height / 10);
+            var reader = new OcrRecognizer();
+            var duration = await reader.FindTextAsync(frame, region, "오랫동안", 0, true, timeout.Token);
+            if (!duration.Found) return false;
+            return (await reader.FindTextAsync(frame, region, "재시작", 0, true, timeout.Token)).Found;
+        }
+        catch (Exception) { return false; } // Preserve the original failure when OCR is unavailable.
+    }
+
     private bool _multiAlteringRunning;
     private volatile bool _stopAfterAlteringItem;
 
@@ -1257,8 +1275,18 @@ public sealed partial class MainForm
                 _log.Write("[다중가공][오류 진단] 상태 저장 실패 · " +
                     diagnosticError.GetType().Name + " · 원래 오류/장부 보존");
             }
-            SetStatus("다중가공 오류: " + ex.Message, Color.Salmon);
-            _ = SendRuntimeAlertAsync("다중가공 오류", ex.Message, true, stopped: true);
+            if (await HasLongSessionNoticeAsync())
+            {
+                _runError = "장시간 실행으로 게임 재시작 필요 · 다시 접속한 뒤 가공 대기열 확인 · " + ex.Message;
+                _log.Write("[다중가공] " + _runError);
+                SetStatus("장시간 실행 · 게임 재시작 필요", Color.Salmon);
+                _ = SendRuntimeAlertAsync("게임 재시작 필요", _runError, true, stopped: true);
+            }
+            else
+            {
+                SetStatus("다중가공 오류: " + ex.Message, Color.Salmon);
+                _ = SendRuntimeAlertAsync("다중가공 오류", ex.Message, true, stopped: true);
+            }
         }
         finally
         {

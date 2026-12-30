@@ -179,6 +179,9 @@ public sealed class TemplateMatcher : IDisposable
         };
     }
 
+    private Rectangle _lastBar;
+    private int _wideProbe;
+
     public GaugeAnchor? DetectGauge(CapturedFrame frame, AutomationConfig cfg, out MatchResult gaugeMatch)
     {
         Rectangle roi = cfg.GaugeRoi.ToRectangle();
@@ -187,18 +190,39 @@ public sealed class TemplateMatcher : IDisposable
         // The real bar is a ~100 px horizontal capsule made from strong green fill plus
         // the fixed neutral-dark empty section. This is far more reliable than asking
         // MatchTemplate to search a dark watery scene for a 12 px-high strip.
-        PixelGaugeCandidate? direct = FindGaugeByPixels(frame.Bgr, roi);
-        MatchResult templateMatch = MatchGaugeShape(frame, roi);
+        bool standard = roi == new Rectangle(250, 180, 310, 371);
+        var search = standard ? new Rectangle(115, 180, 570, 480) : roi;
+        PixelGaugeCandidate? direct = null;
+        if (!_lastBar.IsEmpty && search.Contains(_lastBar))
+            direct = FindGaugeByPixels(frame.Bgr, Rectangle.Intersect(search, Inflate(_lastBar, 22, 15)));
+        direct ??= FindGaugeByPixels(frame.Bgr, roi);
+        if (direct is null && standard && ++_wideProbe % 2 == 1)
+        {
+            // Include overlap for bars crossing the old edges. Avoid a second full-frame scan.
+            direct = FindGaugeByPixels(frame.Bgr, new Rectangle(115, 530, 570, 130))
+                ?? FindGaugeByPixels(frame.Bgr, new Rectangle(115, 180, 270, 371))
+                ?? FindGaugeByPixels(frame.Bgr, new Rectangle(425, 180, 260, 371));
+        }
+        if (direct is not null && !roi.Contains(new Rectangle(direct.Left, direct.Top, direct.Length, direct.Height)))
+        {
+            var box = new Rectangle(direct.Left, direct.Top, direct.Length, direct.Height);
+            var health = MatchHealth(frame.Gray, Inflate(box, 24, 16));
+            if (direct.Height < 5 || direct.Height > 17 || direct.Confidence < 0.95 ||
+                (health is not null && health.Score >= cfg.HealthBarThreshold &&
+                 OverlapRatio(box, health.Rect) > 0.20))
+                direct = null;
+        }
 
         if (direct is not null)
         {
             gaugeMatch = new MatchResult
             {
-                Score = Math.Max(templateMatch.Score, direct.Confidence),
+                Score = direct.Confidence,
                 Rect = new Rectangle(direct.Left, direct.Top, direct.Length, direct.Height),
                 Scale = (double)direct.Length / Math.Max(1, _gaugeBgr.Width)
             };
 
+            _lastBar = gaugeMatch.Rect;
             var refined = new RefinedBar(direct.Left, direct.CenterY, direct.Length, direct.GreenFill);
             var empty = SampleEmptyBarColor(frame.Bgr, refined);
             return new GaugeAnchor(
@@ -207,7 +231,7 @@ public sealed class TemplateMatcher : IDisposable
         }
 
         // Keep template matching as a fallback for unusual rendering conditions.
-        gaugeMatch = templateMatch;
+        gaugeMatch = MatchGaugeShape(frame, roi);
         bool strong = gaugeMatch.Score >= cfg.GaugeStrongThreshold;
         bool weakWithGreen = gaugeMatch.Score >= cfg.GaugeWeakThreshold &&
                              HasStrongGreen(frame.Bgr, Inflate(gaugeMatch.Rect, 6, 5), 120);

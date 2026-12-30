@@ -147,14 +147,15 @@ public sealed partial class MainForm
         if (snapshot is null)
             return "";
 
+        using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(8));
         string supply = compact ? "" : SupplyDetails();
         IReadOnlyList<AlteringWork>? works = null;
         string? issue = null;
         DateTimeOffset observedAt = DateTimeOffset.Now;
         try
         {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
-            var response = await _cli.GetAlteringWorksAsync(timeout.Token)
+            budget.Token.ThrowIfCancellationRequested();
+            var response = await _cli.GetAlteringWorksAsync(budget.Token)
                 .ConfigureAwait(false);
             observedAt = DateTimeOffset.Now;
             if (response.Success)
@@ -178,8 +179,8 @@ public sealed partial class MainForm
         IReadOnlyList<AlteringRecipe>? recipes = null;
         try
         {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
-            var response = await _cli.GetAlterableItemsAsync(timeout.Token)
+            budget.Token.ThrowIfCancellationRequested();
+            var response = await _cli.GetAlterableItemsAsync(budget.Token)
                 .ConfigureAwait(false);
             if (response.Success)
                 recipes = AlteringQueries.ParseRecipes(response);
