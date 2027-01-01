@@ -49,7 +49,7 @@ public sealed partial class MainForm
     private bool _mini, _logExpanded;
     private Size _fullSize;
     private DateTime? _stageStartedAt, _restartAt, _dungeonStoppedAt, _fishingStoppedAt;
-    private int _stageLimit = 600, _timeoutExits, _stageProgress;
+    private int _stageLimit = 480, _timeoutExits, _stageProgress;
     private string? _runError;
     private string _recentDetectText = "대기 중";
 
@@ -618,7 +618,7 @@ public sealed partial class MainForm
             {
                 _stageStartedAt = DateTime.Now;
                 var match = System.Text.RegularExpressions.Regex.Match(text, @"/ (\d+)s");
-                _stageLimit = match.Success ? int.Parse(match.Groups[1].Value) : 600;
+                _stageLimit = match.Success ? int.Parse(match.Groups[1].Value) : RestProbe.LimitSeconds;
                 SetStatus("던전 진행 중 · 클리어 화면 대기", Blue);
             }
             else if (text.Contains("abyss_treasure_chest")) { _stageStartedAt = null; SetStatus("보상 확인 · 보물상자 대기", Blue); }
@@ -626,7 +626,7 @@ public sealed partial class MainForm
             else SetStatus(text.Split(']')[0].TrimStart('['), Blue);
         }
         if (text.Contains("[자동복구]")) SetStatus("자동 복구 중", Color.Orange);
-        if (text.Contains("[어비스 타임아웃] 퇴장 입력 시작")) { _timeoutExits++; _stageStartedAt = null; SetStatus("10분 제한 초과 · 퇴장 중", Color.Orange); }
+        if (text.Contains("[어비스] 미완료 던전 강제 퇴장 및 밖 확인")) { _timeoutExits++; _stageStartedAt = null; SetStatus("시간 초과 · 퇴장 완료", Color.Orange); }
         if (text.Contains("나가기 클릭 완료")) { _stageStartedAt = null; SetStatus("던전 밖 복귀 확인 중", Blue); }
         if (text.Contains("던전 밖 복귀 확인 완료")) { _stageStartedAt = null; _stageProgress = 100; SetStatus("완료 · 다음 입장 준비", Green); }
         if (text.Contains("강제 퇴장 완료"))
@@ -689,7 +689,7 @@ public sealed partial class MainForm
             var elapsed = DateTime.Now - _dungeonStartedAt.Value;
             _stageTime.Text = $"경과 {elapsed:hh\\:mm\\:ss} · F10 정지";
         }
-        else _stageTime.Text = abyss ? "10분 초과 시 자동 퇴장 · 실패 시 Smart Recovery"
+        else _stageTime.Text = abyss ? $"{RestProbe.LimitSeconds}초 초과 시 자동 퇴장 · 실패 시 Smart Recovery"
             : production ? "F9 설정/시작 · F10 정지"
             : "F9 시작 · F10 정지 · F8 테스트";
 

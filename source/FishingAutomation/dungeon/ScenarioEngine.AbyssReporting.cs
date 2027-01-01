@@ -4,6 +4,7 @@ namespace DungeonVisionBot;
 
 internal sealed partial class ScenarioEngine
 {
+    private int AbyssLimitSeconds => _scenario.Steps[AbyssCombatStepIndex].TimeoutSeconds;
     private sealed record AbyssWait(string Label, long StartedAt, int? Limit);
     private volatile AbyssWait? _abyssWait;
     private long? _reportedCombatStart;
@@ -37,6 +38,7 @@ internal sealed partial class ScenarioEngine
         _reportedReward = true;
         if (_reportedCombatStart is long started)
             _reportedFightSeconds = (Environment.TickCount64 - started) / 1000;
+        RestProbe.Sample("클리어", _reportedFightSeconds);
     }
 
     partial void ReportAbyssLoot(IReadOnlyDictionary<string, int> gains) =>
@@ -46,6 +48,7 @@ internal sealed partial class ScenarioEngine
     {
         if (_reportedCombatStart is not null || _reportedReward)
         {
+            if (!_reportedReward) RestProbe.Sample(outcome);
             AbyssRoundHistory.Append(new AbyssRoundRecord(DateTimeOffset.Now, AbyssDungeonName,
                 _reportedFightSeconds, _reportedReward, _reportedLoot, _reportedRecoveryAttempts, outcome));
         }

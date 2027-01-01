@@ -108,7 +108,8 @@ internal sealed partial class ScenarioEngine
                     {
                         _abyssCombatStartedAt = Environment.TickCount64;
                         _reportedCombatStart ??= _abyssCombatStartedAt;
-                        ReportAbyssWait("전투 종료 화면 대기", 600);
+                        ReportAbyssWait("전투 종료 화면 대기", AbyssLimitSeconds);
+                        FishingAutomation.RestProbe.Sample("전투 시작");
                         Log?.Invoke("[어비스 입장] 선택/입장 화면 없음 + 던전 내부 증거 3프레임 -> 전투 타이머 시작");
                         return;
                     }
@@ -148,7 +149,7 @@ internal sealed partial class ScenarioEngine
         {
             _abyssClearPairedEvidenceFrames = 0;
             ResetAbyssExitState(true);
-            AbyssTransitionTo(AbyssFlowState.ClearConfirmed, "10분 경계에서 실제 결과 화면 확인");
+            AbyssTransitionTo(AbyssFlowState.ClearConfirmed, "제한시간 경계에서 실제 결과 화면 확인");
             AbyssTransitionTo(AbyssFlowState.ResultConfirmed, "기존 결과 처리로 연결");
             return true;
         }
@@ -171,11 +172,11 @@ internal sealed partial class ScenarioEngine
             using var frame = await CaptureGameWindowAsync(ct);
             if ((await DetectAbyssEntryPanelAsync(frame, ct)).Found)
                 throw new InvalidOperationException(
-                    "10분 경계에서 입장하기 화면 확인 -> 던전 퇴장 입력 금지");
+                    "제한시간 경계에서 입장하기 화면 확인 -> 던전 퇴장 입력 금지");
 
             if (await ConfirmAbyssCompletedResultAsync(frame, ct))
             {
-                MarkAbyssCompletedResult("10분 경계에서 완료 보상 화면 직접 확인");
+                MarkAbyssCompletedResult("제한시간 경계에서 완료 보상 화면 직접 확인");
                 return false;
             }
             if (await HandleAbyssLateClearAsync(frame, ct)) return false;
@@ -219,7 +220,7 @@ internal sealed partial class ScenarioEngine
             }
         }
         throw new InvalidOperationException(
-            "10분 초과 후 결과 화면 2프레임 및 던전 퇴장 아이콘 2프레임 모두 미확인 · 안전 정지합니다.");
+            "제한시간 초과 후 결과 화면 2프레임 및 던전 퇴장 아이콘 2프레임 모두 미확인 · 안전 정지합니다.");
     }
 
     private async Task<bool> IsAbyssTimeoutExitDialogVisibleAsync(
@@ -232,8 +233,8 @@ internal sealed partial class ScenarioEngine
     private async Task ExitAbyssAfterCombatTimeoutAsync(ScenarioStep step, CancellationToken ct)
     {
         if (!_abyssCombatStartedAt.HasValue ||
-            Environment.TickCount64 - _abyssCombatStartedAt.Value < 600_000)
-            throw new InvalidOperationException("전투 10분 초과가 확인되지 않아 퇴장을 차단합니다.");
+            Environment.TickCount64 - _abyssCombatStartedAt.Value < AbyssLimitSeconds * 1000L)
+            throw new InvalidOperationException("전투 제한시간 초과가 확인되지 않아 퇴장을 차단합니다.");
 
         if (string.IsNullOrWhiteSpace(step.TimeoutClickTarget) ||
             step.TimeoutClickTarget != "abyss_leave_dungeon" ||
@@ -253,7 +254,7 @@ internal sealed partial class ScenarioEngine
                 if (await HandleAbyssLateClearAsync(probe, ct)) return;
                 if (await HasAbyssCombatEvidenceAsync(probe, ct))
                 {
-                    Log?.Invoke("[어비스] 10분 경계 전투 표시 확인 · 최대 12초 결과 재검사");
+                    Log?.Invoke("[어비스] 제한시간 경계 전투 표시 확인 · 최대 12초 결과 재검사");
                     var grace = Stopwatch.StartNew();
                     while (grace.Elapsed < TimeSpan.FromSeconds(12))
                     {
@@ -273,7 +274,7 @@ internal sealed partial class ScenarioEngine
             {
                 if (await ConfirmAbyssCompletedResultAsync(before, ct))
                 {
-                    MarkAbyssCompletedResult("10분 종료 직전 완료 결과 재확인");
+                    MarkAbyssCompletedResult("제한시간 종료 직전 완료 결과 재확인");
                     return;
                 }
             }
