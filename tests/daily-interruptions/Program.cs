@@ -21,6 +21,32 @@ var greeting = new DailyInterruptionObservation(DailyInterruptionKind.NpcGreetin
 var attendance = new DailyInterruptionObservation(DailyInterruptionKind.Attendance,
     new(16, 35, 350, 64), Skip: new(728, 62));
 
+foreach (string mode in new[] { "closed", "stuck", "missing", "changed", "cancel" })
+{
+    int presses = 0, reads = 0;
+    var reward = new DailyInterruptionObservation(DailyInterruptionKind.AttendanceReward,
+        new(330, 204, 140, 34), Close: new Point(400, 950));
+    using var stop = new CancellationTokenSource();
+    var handler = new DailyInterruptionRecovery(ct =>
+    {
+        reads++;
+        if (mode == "cancel" && reads == 2) stop.Cancel();
+        if (mode == "closed" && presses > 0) return Task.FromResult(none);
+        if (mode == "missing") return Task.FromResult(reward with { Close = null });
+        if (mode == "changed" && reads % 2 == 0) return Task.FromResult(reward with { Close = new Point(430, 950) });
+        return Task.FromResult(reward);
+    }, _ => throw new Exception("Unexpected ESC on attendance reward"),
+    (point, ct) => { Check(point == reward.Close, "reward confirm only"); presses++; },
+    (_, _) => Task.CompletedTask, _ => { });
+    bool blocked = false;
+    try { await handler.RecoverAsync(stop.Token); }
+    catch (OperationCanceledException) when (mode == "cancel") { blocked = true; }
+    catch (InvalidOperationException) when (mode is "stuck" or "missing" or "changed") { blocked = true; }
+    Check(blocked == (mode != "closed"), "reward outcome " + mode);
+    Check(presses == (mode is "closed" or "stuck" ? 1 : 0), "reward click bound " + mode);
+    if (mode == "closed") Check(reads >= 5, "two absent frames then fresh observation");
+}
+
 // Same controller as the app; fake transport never sends native input.
 foreach (var modal in new[] { stella, notice })
 foreach (bool escWorks in new[] { true, false })

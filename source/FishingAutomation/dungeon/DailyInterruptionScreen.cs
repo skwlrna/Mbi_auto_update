@@ -19,6 +19,8 @@ internal sealed class DailyInterruptionScreen
     {
         if (frame.Size != new Size(800, 1000)) return None;
         ct.ThrowIfCancellationRequested();
+        var reward = AttendanceReward(frame);
+        if (reward.Kind != DailyInterruptionKind.None) return reward;
         if (FindCloseGlyph(frame, new Rectangle(740, 32, 52, 62), 7, 13) is Point stellaClose &&
             await Text(frame, new(12, 30, 330, 70), "오늘의 스텔라 픽", ct))
             return new(DailyInterruptionKind.StellaPick, new(12, 30, 330, 70), stellaClose);
@@ -86,6 +88,42 @@ internal sealed class DailyInterruptionScreen
                 Advance: bubble ? new Point(400, 170) : null, Skip: skip);
         _greetingActive = false;
         return None;
+    }
+
+    // Binary bright-stroke samples of "출석 완료" and "확인" in the 800x1000 client.
+    // Compare foreground AND gaps. A green button alone carries no authority.
+    private static readonly byte[] RewardTitle = Convert.FromBase64String("ADAABAzgwQAA8P+BgQH+GP4P/H9wYMBxxv8D8ACMHzDcAYDA/4fjAw5z/D948PDBAP+8/w8AAOwwwA/vAcD/z3kOwOAYAAAOOIwB/xv+P/x/BGDg/8f/j/8f/h8AwwEAAADj/wMMMDAc+P/w/4ADAAwDDgAAMGAA8P/H/w8ABvj//P/x/wGAAf4/AAAAAAAAAAAAAAA=");
+    private static readonly byte[] RewardConfirm = Convert.FromBase64String("4AAAAAAODD4w/M/wBwMADMMw+MMYDMNxvMEwDMYbDMN/jMMw8MFwBgMGDD4w/s8AAOP/DAAwAAAwAMP/DwMA/P8wAAAADAMAAMDw/wMADAAAAAAAAAAAAAAA");
+
+    private static bool MatchesStrokes(Bitmap frame, Rectangle area, int step, byte[] bits)
+    {
+        int index = 0, mismatch = 0;
+        int allowed = (area.Width / step) * (area.Height / step) / 10;
+        for (int y = area.Top; y < area.Bottom; y += step)
+        for (int x = area.Left; x < area.Right; x += step, index++)
+        {
+            bool expected = (bits[index / 8] & (1 << (index % 8))) != 0;
+            if (Bright(frame.GetPixel(x, y), 211) != expected && ++mismatch > allowed) return false;
+        }
+        return true;
+    }
+
+    internal static DailyInterruptionObservation AttendanceReward(Bitmap frame)
+    {
+        if (frame.Size != new Size(800, 1000)) return None;
+        // Fast reject on ordinary combat frames before reading either stroke map.
+        if (!Bright(frame.GetPixel(356, 210), 200) && !Bright(frame.GetPixel(380, 216), 200)
+            && !Bright(frame.GetPixel(420, 220), 200) && !Bright(frame.GetPixel(460, 228), 200)) return None;
+        var title = new Rectangle(330, 204, 140, 34);
+        if (!MatchesStrokes(frame, title, 2, RewardTitle)) return None;
+        static bool Green(Color c) => c.R < 65 && c.G >= 145 && c.G > c.B + 30 && c.B >= 75;
+        bool button = !Green(frame.GetPixel(400, 912)) && !Green(frame.GetPixel(400, 985))
+            && !Green(frame.GetPixel(170, 950)) && !Green(frame.GetPixel(630, 950));
+        for (int x = 235; button && x <= 595; x += 30)
+            button = Green(frame.GetPixel(x, 932)) && Green(frame.GetPixel(x, 968));
+        button = button && MatchesStrokes(frame, new(382, 940, 36, 20), 1, RewardConfirm);
+        return new(DailyInterruptionKind.AttendanceReward, title,
+            Close: button ? new Point(400, 950) : null);
     }
 
     private async Task<bool> Text(Bitmap frame, Rectangle area, string text, CancellationToken ct)

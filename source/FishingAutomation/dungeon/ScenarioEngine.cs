@@ -2262,6 +2262,37 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
 
     private async Task<Bitmap> CaptureGameWindowAsync(CancellationToken ct)
     {
+        var frame = await CaptureScenarioFrameAsync(ct);
+        if (!IsAbyss) return frame;
+        bool reward;
+        try { reward = DailyInterruptionScreen.AttendanceReward(frame).Kind ==
+            FishingAutomation.DailyInterruptionKind.AttendanceReward; }
+        catch { frame.Dispose(); throw; }
+        if (!reward) return frame;
+        frame.Dispose();
+
+        // Keep modal input outside capture retry handling. Never restart the round.
+        var owner = _hwnd;
+        var recovery = new FishingAutomation.DailyInterruptionRecovery(
+            async token =>
+            {
+                using var fresh = await CaptureGameWindowRawAsync(token);
+                if (_hwnd != owner) throw new InvalidOperationException("출석 확인 중 게임 창 변경");
+                return DailyInterruptionScreen.AttendanceReward(fresh);
+            },
+            _ => throw new InvalidOperationException("출석 완료 ESC 금지"),
+            (point, token) => _input.ClickClientPoint(owner, point, token),
+            Task.Delay, message => Log?.Invoke(message));
+        await recovery.RecoverAsync(ct);
+        var resumed = await CaptureScenarioFrameAsync(ct);
+        if (DailyInterruptionScreen.AttendanceReward(resumed).Kind == FishingAutomation.DailyInterruptionKind.None)
+            return resumed;
+        resumed.Dispose();
+        throw new InvalidOperationException("출석 완료 종료 미확인 · 재입력 차단");
+    }
+
+    private async Task<Bitmap> CaptureScenarioFrameAsync(CancellationToken ct)
+    {
         if (_networkRestartRequested)
             throw new RestartCycleException();
 
