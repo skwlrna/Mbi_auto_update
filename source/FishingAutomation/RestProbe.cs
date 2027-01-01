@@ -34,12 +34,37 @@ internal static class RestProbe
     private static readonly SemaphoreSlim Gate = new(1, 1);
     private static int generation;
     private static bool inspected;
-    private static bool empty;
+    private static volatile bool empty;
     private static string? current;
     private static readonly Dictionary<string, decimal> previous = new();
     private static readonly Dictionary<string, decimal> baseline = new();
-    private static readonly Dictionary<string, int> drops = new();
     private static readonly HashSet<string> counted = new();
+    private static readonly Dictionary<string, Evidence> evidence = new();
+    internal sealed class Evidence
+    {
+        private decimal? rate;
+        private DateTimeOffset? lastIncrease;
+        private int decreases;
+        private bool proportional, hourly, unchanged;
+        internal void Clear(decimal consumption, long? seconds)
+        {
+            if (consumption <= 0) return;
+            decreases++;
+            if (seconds is not > 0) return;
+            decimal next = consumption / seconds.Value;
+            if (rate.HasValue && Math.Abs(next - rate.Value) <= rate.Value / 10) proportional = true;
+            rate = next;
+        }
+        internal void Increase(DateTimeOffset at)
+        {
+            if (lastIncrease.HasValue && (at - lastIncrease.Value).TotalMinutes is >= 55 and <= 65) hourly = true;
+            lastIncrease = at;
+        }
+        internal void Exit(bool same) => unchanged = same;
+        // No hunting or confirmed multiplier points without independent evidence.
+        internal int Score => (decreases >= 2 ? 30 : 0) + (proportional ? 20 : 0)
+            + (hourly ? 20 : 0) + (unchanged ? 10 : 0);
+    }
     private static int rounds;
     private static int hints;
     private static readonly Regex Hint = new("휴게|휴식|rest(ed|ing)?[_ ]?(bonus|point|time|gauge|reward|rate|exp)|fatigue|stamina|multiplier|bonusrate", RegexOptions.IgnoreCase);
@@ -63,11 +88,13 @@ internal static class RestProbe
         if (client is not { } cli || empty) return;
         int epoch = reason is "전투 시작" or "입장 전" or "클리어" or "시간 초과 퇴장"
             ? Interlocked.Increment(ref generation) : Volatile.Read(ref generation);
+        // Do not inherit an automation task's modal-handling AsyncLocal callbacks.
+        using IDisposable? flow = ExecutionContext.IsFlowSuppressed() ? null : ExecutionContext.SuppressFlow();
         foreach (int delay in reason == "클리어" ? new[] { 0, 10, 30, 60 } : new[] { 0 })
             _ = Task.Run(async () =>
             {
                 if (delay > 0) await Task.Delay(delay * 1000);
-                if (epoch != Volatile.Read(ref generation) || !await Gate.WaitAsync(2000)) return;
+                if (epoch != Volatile.Read(ref generation) || !await Gate.WaitAsync(8500)) return;
                 try
                 {
                     if (epoch != Volatile.Read(ref generation) || empty) return;
@@ -88,7 +115,7 @@ internal static class RestProbe
             if (node.ValueKind == JsonValueKind.Object)
             {
                 foreach (var p in node.EnumerateObject())
-                    if (SafeName.IsMatch(p.Name) && !Private.IsMatch(p.Name))
+                    if ((SafeName.IsMatch(p.Name) || Regex.IsMatch(p.Name, "^(휴게|휴식)[가-힣_]{1,15}$")) && !Private.IsMatch(p.Name))
                         Visit(p.Value, path + "." + p.Name, level + 1);
             }
             else if (node.ValueKind == JsonValueKind.Array)
@@ -147,9 +174,9 @@ internal static class RestProbe
             epoch != Volatile.Read(ref generation)) return;
         if (key != current)
         {
-            current = key;
-            previous.Clear(); baseline.Clear(); drops.Clear(); counted.Clear(); rounds = 0;
             if (delay > 0) return;
+            current = key;
+            previous.Clear(); baseline.Clear(); evidence.Clear(); counted.Clear(); rounds = 0;
         }
         if (values.Count == 0)
         {
@@ -162,24 +189,29 @@ internal static class RestProbe
             baseline.Clear(); counted.Clear();
             foreach (var pair in values) baseline[pair.Key] = pair.Value;
         }
-        if (reason == "클리어")
+        if (reason == "클리어" && delay == 0) rounds++;
+        foreach (var (field, value) in values)
         {
-            if (delay == 0) rounds++;
-            foreach (var (field, value) in values)
-                if (baseline.TryGetValue(field, out var start) && value < start && counted.Add(field))
-                    drops[field] = drops.GetValueOrDefault(field) + 1;
+            if (!evidence.TryGetValue(field, out var item)) evidence[field] = item = new Evidence();
+            if (previous.TryGetValue(field, out var prior) && value > prior) item.Increase(DateTimeOffset.UtcNow);
+            if (!baseline.TryGetValue(field, out var start)) continue;
+            if (reason == "클리어" && value < start && counted.Add(field)) item.Clear(start - value, seconds);
+            if (reason == "시간 초과 퇴장") item.Exit(start == value);
         }
         var changes = values.Where(p => !previous.TryGetValue(p.Key, out var old) || old != p.Value)
             .ToDictionary(p => p.Key, p => p.Value);
-        int candidates = values.Keys.Count(k => Hint.IsMatch(k) || k.Contains(".Rest_") || drops.GetValueOrDefault(k) >= 2);
-        status = $"관측 {rounds}판 · 후보 {candidates}개 · {DateTime.Now:HH:mm} 확인" + (complete ? "" : " (일부 응답)");
+        var scores = values.Keys.Where(k => Hint.IsMatch(k) || k.Contains(".Rest_") || evidence[k].Score >= 30)
+            .ToDictionary(k => k, k => evidence[k].Score);
+        int candidates = scores.Count;
+        int top = scores.Values.DefaultIfEmpty().Max();
+        status = $"관측 {rounds}판 · 후보 {candidates}개 (최고 {top}점) · {DateTime.Now:HH:mm} 확인" + (complete ? "" : " (일부 응답)");
         string folder = Path.Combine(Root, "rest-probe", key);
         Directory.CreateDirectory(folder);
         string file = Path.Combine(folder, DateTime.Today.ToString("yyyyMMdd") + ".jsonl");
         if (!File.Exists(file)) changes = values;
         if (changes.Count == 0 && reason == "주기") return;
         if (File.Exists(file) && new FileInfo(file).Length >= 4194304) { status = "일일 기록 한도 도달"; return; }
-        var line = new { at = DateTimeOffset.Now, reason, seconds, delay, complete, hints, candidates, changes };
+        var line = new { at = DateTimeOffset.Now, reason, seconds, delay, complete, hints, candidates, scores, changes };
         File.AppendAllText(file, JsonSerializer.Serialize(line) + Environment.NewLine);
         foreach (var pair in values) previous[pair.Key] = pair.Value;
         foreach (var old in Directory.EnumerateFiles(folder, "????????.jsonl"))
