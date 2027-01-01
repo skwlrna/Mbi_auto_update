@@ -35,7 +35,7 @@ jobs:
           dotnet-version: '8.0.x'
 
       - name: Verify scheduler handoff and incomplete batch handling
-        run: python -m unittest discover -s tests/release -p "test_v3389_handoff.py" -v
+        run: python -X utf8 -m unittest discover -s tests/release -p "test_v3389_handoff.py" -v
 
       - name: Check shared combat timeout and exit safeguards
         run: python -m unittest discover -s tests/release -p "test_v3388_rest.py" -v
