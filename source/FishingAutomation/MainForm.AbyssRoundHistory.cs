@@ -21,6 +21,20 @@ public sealed partial class MainForm
             ScrollBars = ScrollBars.Vertical,
             Text = rounds.Length == 0 ? "기록이 없습니다." : string.Join("\r\n\r\n", rounds)
         });
+        if (title == "어비스 판별 기록")
+        {
+            var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(6) };
+            var seconds = new NumericUpDown { Minimum = 180, Maximum = 1200, Increment = 30, Value = RestProbe.LimitSeconds };
+            var save = new Button { Text = "저장", AutoSize = true };
+            save.Click += (_, _) =>
+            {
+                try { RestProbe.SaveLimit((int)seconds.Value); save.Text = "저장됨"; }
+                catch (Exception ex) { MessageBox.Show(dialog, ex.Message); }
+            };
+            seconds.ValueChanged += (_, _) => save.Text = "저장";
+            bar.Controls.AddRange(new Control[] { new Label { Text = "어비스 제한시간(초) · 다음 실행부터", AutoSize = true, Padding = new Padding(0,5,0,0) }, seconds, save });
+            dialog.Controls.Add(bar);
+        }
         dialog.ShowDialog(this);
     }
 }

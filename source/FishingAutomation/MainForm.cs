@@ -168,6 +168,7 @@ public sealed partial class MainForm : Form
             _notifier.StartRemoteControl(HandleTelegramCommandAsync);
             StartBrowserControl();
             await RunStartupDiagnosticsAsync();
+            if (approvedUpdateStartup) RestProbe.Start(_cli);
             await CheckForUpdatesAsync(false);
         };
 
@@ -907,7 +908,7 @@ public sealed partial class MainForm : Form
         if (DungeonRunning && _exitProcedureDeadline.HasValue && !_exitProcedureAlerted && DateTime.Now >= _exitProcedureDeadline.Value)
         {
             _exitProcedureAlerted = true;
-            _ = SendRuntimeAlertAsync("던전 강제 퇴장 지연", "10분 제한 후 시작된 퇴장 절차가 설정 시간 안에 완료되지 않았습니다.", true);
+            _ = SendRuntimeAlertAsync("던전 강제 퇴장 지연", "전투 제한시간 후 시작된 퇴장 절차가 설정 시간 안에 완료되지 않았습니다.", true);
         }
     }
 

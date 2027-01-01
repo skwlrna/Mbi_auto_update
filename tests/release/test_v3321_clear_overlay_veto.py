@@ -49,13 +49,13 @@ class AbyssClearOverlayVetoRegression(unittest.TestCase):
         self.assertNotIn("_input.ClickClientPoint(", recover)
         self.assertNotIn("_input.TapScanCode(", recover)
 
-    def test_10_minute_timeout_and_enter_path_remain_untouched(self):
+    def test_configured_timeout_and_enter_path_remain_untouched(self):
         retry = read("source/FishingAutomation/dungeon/ScenarioEngine.AbyssRetry.cs")
         timeout = read("source/FishingAutomation/dungeon/ScenarioEngine.AbyssTimeout.cs")
         completed = read("source/FishingAutomation/dungeon/ScenarioEngine.AbyssCompletedResult.cs")
         self.assertIn('if (TryDetectAbyssResultButtonRow(frame, out _))', completed)
         self.assertIn("await ConfirmAbyssCompletedResultAsync(frame, ct)", timeout)
-        self.assertIn('10분 경계에서 입장하기 화면 확인 -> 던전 퇴장 입력 금지', timeout)
+        self.assertIn('제한시간 경계에서 입장하기 화면 확인 -> 던전 퇴장 입력 금지', timeout)
         self.assertIn("GetAbyssFixedButtonGreenRatio(frame, point)", retry)
 
 if __name__ == "__main__": unittest.main()

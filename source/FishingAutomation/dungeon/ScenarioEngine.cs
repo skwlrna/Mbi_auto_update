@@ -27,7 +27,7 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
     private void RecordScheduledOutsideExit(string source)
     {
         if (_stopAfterRound && _scheduledExitClicked) _roundStopExitVerified = true;
-        FinishAbyssReport("퇴장 확인");
+        FinishAbyssReport(_timeoutFieldPending ? "시간 초과 퇴장" : "퇴장 확인");
         if (!_scheduledResultExit) return;
         _scheduledOutsideExitVerified = true;
         Log?.Invoke("[병행] 던전 밖 3프레임 검증 기록 확정 · " + source);
@@ -58,6 +58,8 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
         _settings = settings;
         _scenario = scenario;
         _baseDir = baseDir;
+        if (IsAbyss)
+            _scenario.Steps[AbyssCombatStepIndex].TimeoutSeconds = FishingAutomation.RestProbe.LimitSeconds;
         _scheduledResultExit = scheduledResultExit;
         _shouldExitForProcessingAfterRound = shouldExitForProcessingAfterRound;
         if (scheduledResultExit && shouldExitForProcessingAfterRound is null)
@@ -156,6 +158,7 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
             {
                 FinishAbyssReport("다음 진행 미확인 · 새 판 시작");
                 ReportAbyssWait("어비스 입장 확인 중", null);
+                FishingAutomation.RestProbe.Sample("입장 전");
                 AbyssResetFlowState(resuming ? "전체 사이클 복구 재시작" : "새 어비스 사이클");
                 InvalidateInventoryLootRound();
             }
@@ -558,7 +561,7 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
                 return true;
             }
             outsideConsecutive = 0;
-            if (_abyssCombatStartedAt.HasValue && now - _abyssCombatStartedAt.Value >= 600_000)
+            if (_abyssCombatStartedAt.HasValue && now - _abyssCombatStartedAt.Value >= AbyssLimitSeconds * 1000L)
             {
                 await ExitAbyssAfterCombatTimeoutAsync(_scenario.Steps[AbyssCombatStepIndex], ct);
                 _resumeStepIndex = FindDungeonStepIndex("abyss_result_retry");
@@ -1268,7 +1271,7 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
         var abyssIconRejected = new List<Rectangle>();
 
         while (IsAbyss && step.Target == "abyss_touch_screen"
-            ? Environment.TickCount64 - _abyssCombatStartedAt <= 600_000
+            ? Environment.TickCount64 - _abyssCombatStartedAt <= AbyssLimitSeconds * 1000L
             : sw.Elapsed < TimeSpan.FromSeconds(step.TimeoutSeconds))
         {
             ct.ThrowIfCancellationRequested();

@@ -73,7 +73,7 @@ class CombatResultRescue(unittest.TestCase):
         self.assertIn("if (_scheduledResultExit) scheduledRecoveryCycles++",catch)
         timeout = read("source/FishingAutomation/dungeon/ScenarioEngine.AbyssTimeout.cs")
         self.assertIn("if (_abyssCombatStartedAt.HasValue) return;",timeout)
-        self.assertIn("10분 경계에서 입장하기 화면 확인 -> 던전 퇴장 입력 금지",timeout)
+        self.assertIn("제한시간 경계에서 입장하기 화면 확인 -> 던전 퇴장 입력 금지",timeout)
 
     def test_touch_overlay_22_53_must_survive_animated_text(self):
         result = read("source/FishingAutomation/dungeon/ScenarioEngine.AbyssCompletedResult.cs")

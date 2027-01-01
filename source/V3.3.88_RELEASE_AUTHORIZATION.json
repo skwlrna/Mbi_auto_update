@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "version": "V3.3.88",
+  "purpose": "abyss_rest_diagnostics",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "그것까지 같이 수정해서 배포해",
+  "scope": "어비스 전투 제한 설정과 휴게보너스 진단",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true,
+  "originalRequest": "그것까지 같이 수정해서 배포해"
+}

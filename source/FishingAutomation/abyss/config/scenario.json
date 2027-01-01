@@ -47,10 +47,10 @@
       "TimeoutSeconds": 60
     },
     {
-      "Name": "5. 클리어 화면 대기 (최대 10분) / 초과 시 강제 퇴장",
+      "Name": "5. 클리어 화면 대기 / 초과 시 강제 퇴장",
       "Type": "wait_click",
       "Target": "abyss_touch_screen",
-      "TimeoutSeconds": 600,
+      "TimeoutSeconds": 480,
       "TimeoutClickTarget": "abyss_leave_dungeon",
       "TimeoutClickTargetWaitSeconds": 90,
       "TimeoutFollowupClickTarget": "abyss_exit",

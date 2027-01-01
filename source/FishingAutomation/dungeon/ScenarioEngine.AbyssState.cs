@@ -113,7 +113,8 @@ internal sealed partial class ScenarioEngine
         {
             FinishAbyssReport("재입장 확인");
             _reportedCombatStart = Environment.TickCount64;
-            ReportAbyssWait("전투 종료 화면 대기", 600);
+            ReportAbyssWait("전투 종료 화면 대기", AbyssLimitSeconds);
+            FishingAutomation.RestProbe.Sample("전투 시작");
         }
 
         if (previous != next)

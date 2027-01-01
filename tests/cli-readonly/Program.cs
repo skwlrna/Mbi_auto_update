@@ -8,6 +8,22 @@ void Check(bool passed, string label)
     if (!passed) throw new Exception(label);
     checks++;
 }
+using (var sample = JsonDocument.Parse("""{"CharacterId":123,"AccountCode":456,"Name":"example","Stats":{"RestBonus":8,"Unknown":42},"휴게포인트":"800"}"""))
+{
+    var fields = RestProbe.Extract("me", sample.RootElement);
+    Check(fields.Count == 3 && fields["me.Stats.RestBonus"] == 8 && fields["me.휴게포인트"] == 800, "rest probe numeric filtering");
+}
+using (var money = JsonDocument.Parse("""[{"DisplayName":"휴게포인트","Amount":74},{"DisplayName":"골드","Amount":300}]"""))
+    Check(RestProbe.Extract("money", money.RootElement).Values.Single() == 74, "rest currency isolation");
+var restProof = new RestProbe.Evidence();
+restProof.Clear(240, 30);
+Check(restProof.Score == 0, "one drop cannot confirm a trend");
+restProof.Clear(480, 60);
+Check(restProof.Score == 50, "repeated proportional drops");
+restProof.Increase(DateTimeOffset.UnixEpoch);
+restProof.Increase(DateTimeOffset.UnixEpoch.AddHours(1));
+restProof.Exit(true);
+Check(restProof.Score == 80, "unverified hunting and multiplier must not score");
 var log = new AppLog(Path.Combine(AppContext.BaseDirectory, "cli-test.log"), 1024 * 1024);
 var lines = new List<string>();
 log.Line += lines.Add;

@@ -23,14 +23,15 @@ public sealed partial class MainForm
             case "/detail":
             case "/status":
             case "상태":
+                string extra = command == "/detail" ? "\n\n" + AbyssRoundHistory.Statistics() + "\n" + RestProbe.Detail : "";
                 string live = await GetMultiAlteringTelegramDetailsAsync(command != "/detail");
-                if (!string.IsNullOrEmpty(live)) return $"MABI AUTO {UpdateManager.CurrentVersion}\n" + live;
+                if (!string.IsNullOrEmpty(live)) return $"MABI AUTO {UpdateManager.CurrentVersion}\n" + live + extra;
                 if (command != "/detail")
                 {
                     string? compact = GetCompactAlteringStatus();
                     if (compact is not null) return compact;
                 }
-                string summary = GetRemoteStatus();
+                string summary = GetRemoteStatus() + extra;
                 if (GetCompactAlteringStatus() is not null) return summary;
                 string craftingDetail = GetCraftingTelegramDetails();
                 string[] rounds = AbyssRoundHistory.Latest(3);
