@@ -79,7 +79,12 @@ internal sealed class ProductionUiRuntime : IDisposable
                     using var frame = CaptureRaw(token);
                     return await _interruptions.ObserveAsync(frame, token).ConfigureAwait(false);
                 },
-                token => _input.TapScanCode(0x01, token),
+                token =>
+                {
+                    if (EscapeBlock() is string reason)
+                        throw new InvalidOperationException("방해 화면 ESC 차단 · " + reason);
+                    _input.TapScanCode(0x01, token);
+                },
                 (point, token) => _input.ClickClientPoint(_hwnd, point, token),
                 Task.Delay,
                 message => { _evidence.Note("daily_interruption", message); Log?.Invoke(message); });
@@ -117,9 +122,51 @@ internal sealed class ProductionUiRuntime : IDisposable
         }
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int key);
+
+    private string? EscapeBlock()
+    {
+        if (NativeMethods.IsIconic(_hwnd)) return "게임 최소화";
+        if (NativeMethods.GetForegroundWindow() != _hwnd) return "게임 포커스 이탈";
+        if (GetAsyncKeyState(0x11) < 0) return "Ctrl";
+        if (GetAsyncKeyState(0x12) < 0) return "Alt";
+        if (GetAsyncKeyState(0x10) < 0) return "Shift";
+        if (GetAsyncKeyState(0x5B) < 0 || GetAsyncKeyState(0x5C) < 0) return "Win";
+        return null;
+    }
+
+    internal async Task WaitForFieldExitInputAsync(CancellationToken ct)
+    {
+        string? last = null;
+        int stable = 0;
+        for (int i = 0; i < 25; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!WindowTools.IsRequiredGameWindow(_hwnd))
+                throw new InvalidOperationException("채집 전 게임 창 변경 · ESC 차단");
+            string? block = EscapeBlock();
+            if (block is null)
+            {
+                if (++stable == 2) return;
+            }
+            else
+            {
+                stable = 0;
+                if (last != block) Log?.Invoke("[채집 전환] ESC 대기 · " + block);
+                last = block;
+                if (block == "게임 포커스 이탈" && i % 5 == 0) NativeMethods.SetForegroundWindow(_hwnd);
+            }
+            await Task.Delay(100, ct);
+        }
+        throw new InvalidOperationException("채집 전환 ESC 차단 · " + last + " · 입력 상태 확인 필요");
+    }
+
     internal void TapFresh(ushort scanCode, CancellationToken ct)
     {
         using var frame = Capture(ct);
+        if (scanCode == 0x01 && EscapeBlock() is string reason)
+            throw new InvalidOperationException("ESC 입력 직전 차단 · " + reason);
         _input.TapScanCode(scanCode, ct);
         _evidence.Note("input", $"scan=0x{scanCode:X2}");
     }

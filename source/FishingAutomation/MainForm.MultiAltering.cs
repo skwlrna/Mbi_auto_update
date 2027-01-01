@@ -1111,8 +1111,11 @@ public sealed partial class MainForm
                         Ui(() => _log.Write($"[다중가공] {plan.DisplayName} 시설 진입 실패 · 확정 등록 {registered}회 · 자동 재실행 금지"));
                         throw;
                     }
-                    catch (Exception)
+                    catch (Exception failure)
                     {
+                        string cause = failure is OperationCanceledException && !token.IsCancellationRequested
+                            ? "안전 중단 · " + failure.Message : failure.GetType().Name;
+                        Ui(() => _log.Write("[다중가공] 등록 확인 전 중단 원인 · " + cause));
                         Ui(() => _log.Write($"[다중가공] {plan.FacilityName} · {plan.DisplayName} · 제법 {plan.RecipeOrdinal}번 · {plan.ProducedPerWork}개/회 · 등록 결과 미확정 · 재입력 차단"));
                         alteringWorkFence.MarkUncertain(workTicket, "alter_batch_unconfirmed");
                         facilityBottlenecks?.NoteUncertainBatch(plan.FacilityName);
@@ -1209,12 +1212,20 @@ public sealed partial class MainForm
             NoteMultiAlteringAction("품목 종료 확인 후 정지 · 배치 기록 보존");
             SetStatus("품목 종료 확인 후 가공 정지", Color.DarkOrange);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            NoteMultiAlteringAction("F10 중지 요청 · 다중가공 실행 중단");
-            _log.Write("[다중가공] F10 정지 · 등록/이동 중단 · " +
+            NoteMultiAlteringAction("중지 요청 · 다중가공 실행 중단");
+            _log.Write("[다중가공] 중지 요청 확인 · 등록/이동 중단 · " +
                 "최근 배치 기록 보존 · F9 새 작업/별도 이어하기 버튼 분리");
             SetStatus("다중가공 정지", Color.DarkOrange);
+        }
+        catch (OperationCanceledException ex)
+        {
+            _runError = "가공 안전 중단 · " + ex.Message;
+            NoteMultiAlteringAction(_runError);
+            _log.Write("[다중가공] " + _runError + " · 배치 보존 · 자동 재입력 없음");
+            SetStatus(_runError, Color.DarkOrange);
+            if (scheduled is not null) scheduled.HasUnresolvedInput = true;
         }
         catch (Exception ex)
         {
@@ -1375,7 +1386,7 @@ public sealed partial class MainForm
             finally
             {
                 if (scheduled is not null && batchStore is not null)
-                    scheduled.HasUnresolvedInput = batchStore.HasUnresolvedInput;
+                    scheduled.HasUnresolvedInput |= batchStore.HasUnresolvedInput;
                 batchStore?.Dispose();
                 verifiedBatchLease?.Dispose();
             }

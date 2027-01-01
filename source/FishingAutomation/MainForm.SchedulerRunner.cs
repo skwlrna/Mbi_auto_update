@@ -185,12 +185,14 @@ public sealed partial class MainForm
                     (runAbyss ? " · 가공 필요할 때까지 어비스 연속" : ""));
                 // This call waits for coordinator completion and exclusively
                 // owns registration, collection, durable ledger and idle Abyss.
-                await StartMultiAlteringAsync(
+                bool reachedTarget = await StartMultiAlteringAsync(
                     alteringPlans, resume?.Directory, resume?.BatchId,
                     resume?.ConfirmedSingleCharacter ?? false, parentToken: token);
                 token.ThrowIfCancellationRequested();
                 if (_runError is not null)
                     throw new InvalidOperationException("다중가공이 안전 정지했습니다: " + _runError);
+                if (!reachedTarget)
+                    throw new InvalidOperationException("다중가공 목표 미달 · 배치 기록과 등록 상태를 확인하세요.");
             }
 
             token.ThrowIfCancellationRequested();
