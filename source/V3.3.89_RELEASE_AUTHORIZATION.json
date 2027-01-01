@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "version": "V3.3.89",
+  "purpose": "scheduler_gathering_handoff",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "수정하고 배포해",
+  "scope": "가공 채집 전환 시 ESC 보호 및 스케줄러 종료 판정",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true,
+  "originalRequest": "수정하고 배포해"
+}

@@ -4794,6 +4794,7 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringRegistrationPro
         for (int attempt = 1; attempt <= 10; attempt++)
         {
             ct.ThrowIfCancellationRequested();
+            await _ui.WaitForFieldExitInputAsync(ct);
             using var frame = Capture(ct);
 
             bool detailVisible = await FindAsync(
@@ -4803,6 +4804,7 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringRegistrationPro
                 stableFieldFrames = 0;
                 Log?.Invoke($"[자동 가공] 채집 전 화면 정리 {attempt}/10 · 현재=품목 상세 · Esc");
                 _ui.TapFresh(0x01, ct);
+                Log?.Invoke("[채집 전환] ESC 전송 완료 · 다음 화면 재확인");
                 await Task.Delay(500, ct);
                 continue;
             }
@@ -4822,6 +4824,7 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringRegistrationPro
                 stableFieldFrames = 0;
                 Log?.Invoke($"[자동 가공] 채집 전 화면 정리 {attempt}/10 · 현재={facility} 시설창 · Esc");
                 _ui.TapFresh(0x01, ct);
+                Log?.Invoke("[채집 전환] ESC 전송 완료 · 다음 화면 재확인");
                 await Task.Delay(700, ct);
                 continue;
             }
@@ -4831,6 +4834,7 @@ internal sealed class AlteringScreen : IAlteringScreen, IAlteringRegistrationPro
                 stableFieldFrames = 0;
                 Log?.Invoke($"[자동 가공] 채집 전 화면 정리 {attempt}/10 · 현재=가공 허브 · Esc");
                 _ui.TapFresh(0x01, ct);
+                Log?.Invoke("[채집 전환] ESC 전송 완료 · 다음 화면 재확인");
                 await Task.Delay(700, ct);
                 continue;
             }
