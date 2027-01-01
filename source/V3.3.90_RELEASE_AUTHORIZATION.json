@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "version": "V3.3.90",
+  "purpose": "attendance_reward_recovery",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "수정하고 배포해",
+  "scope": "출석 완료 보상 화면 감지 및 기존 작업 복귀",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true,
+  "originalRequest": "수정하고 배포해"
+}

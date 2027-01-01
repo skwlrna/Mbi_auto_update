@@ -2,7 +2,7 @@ using System.Drawing;
 
 namespace FishingAutomation;
 
-internal enum DailyInterruptionKind { None, StellaPick, Notice, NpcGreeting, Attendance }
+internal enum DailyInterruptionKind { None, StellaPick, Notice, NpcGreeting, Attendance, AttendanceReward }
 internal sealed record DailyInterruptionObservation(
     DailyInterruptionKind Kind, Rectangle Anchor, Point? Close = null,
     Point? Advance = null, Point? Skip = null);
@@ -20,6 +20,7 @@ internal sealed class DailyInterruptionRecovery(
     internal async Task<bool> RecoverAsync(CancellationToken ct, bool escapeNpcGreeting = false)
     {
         bool handled = false;
+        bool rewardClicked = false;
         for (int episode = 0; episode < 8; episode++)
         {
             ct.ThrowIfCancellationRequested();
@@ -31,7 +32,22 @@ internal sealed class DailyInterruptionRecovery(
 
             handled = true;
             log($"[일일 화면] {current.Kind} 확인 · 기존 작업 입력 일시 보류");
-            if (current.Kind == DailyInterruptionKind.Attendance)
+            if (current.Kind == DailyInterruptionKind.AttendanceReward)
+            {
+                if (rewardClicked)
+                    throw new InvalidOperationException("출석 완료 화면 재등장 · 중복 클릭 차단");
+                if (!StableTarget(first.Close, current.Close))
+                {
+                    await delay(250, ct).ConfigureAwait(false);
+                    continue;
+                }
+                ct.ThrowIfCancellationRequested();
+                click(current.Close!.Value, ct);
+                rewardClicked = true;
+                log("[일일 화면] 출석 완료 · 확인 버튼 1회 클릭 · 닫힘 확인 대기");
+                await delay(450, ct).ConfigureAwait(false);
+            }
+            else if (current.Kind == DailyInterruptionKind.Attendance)
             {
                 // Attendance's top-right "출석부 건너뛰기" also dismisses its NPC
                 // dialogue. It must be selected instead of ESC or bubble clicks.
