@@ -26,3 +26,29 @@ Check(wire.Hits==2);
 wire.Push(500,[3,5,0,0,1,0,0,0,1,255,..Sample(false)]);
 Check(wire.Gaps==1&&wire.Invalid==1&&wire.Hits==3);
 Console.WriteLine($"PASS {bytes.Length-1} split positions, duplicate, overlap, gap, invalid Brotli, sentinel");
+Check(wire.CompressionErrors==1&&wire.BodyErrors==0&&wire.LastHit!=null);
+var diag=new ScoutWire();
+diag.Push(0,[3,5,0,0,0,0,0,0,0,3,5,0,0,1,0,0,0,9]);
+Check(diag.LengthErrors==1&&diag.EncodingErrors==1&&diag.Candidates==2);
+var hit=Sample(false,123456789);
+diag.Push(18,hit[..15]);
+Check(diag.Pending&&diag.Candidates==3);
+diag.Push(33,hit[15..]);
+Check(!diag.Pending&&diag.Candidates==3&&diag.Hits==1);
+diag.Push(1000,[3,5,0,0,1,0,0,0,0,8,..Sample(false,17,0)]);
+Check(diag.BodyErrors==1&&diag.Ignored==1);
+var dir=Directory.CreateTempSubdirectory();
+try
+{
+    var journal=new ScoutJournal(dir.FullName);
+    for(int i=0;i<70;i++) journal.Add(ScoutJournal.State.연결,1,diag.Diagnostics());
+    var file=dir.GetFiles().Single();
+    Check(!journal.Failed&&File.ReadAllLines(file.FullName).Length==70);
+    Check(!journal.Report.Contains("123456789")&&!File.ReadAllText(file.FullName).Contains("123456789"));
+    Check(journal.Report.Split("\r\n").Length==66);
+    var bad=new ScoutJournal(file.FullName);
+    bad.Add(ScoutJournal.State.오류,1,diag.Diagnostics());
+    Check(bad.Failed&&bad.Report.Contains("타격 1"));
+}
+finally{dir.Delete(true);}
+Console.WriteLine("PASS diagnostic counters, split frame, private journal and copy fallback");

@@ -41,7 +41,7 @@ internal sealed class ScoutLive : Form
     }
     private readonly object gate=new();
     private readonly System.Windows.Forms.Timer clock=new(){Interval=1000};
-    private readonly Label status=new(){Dock=DockStyle.Top,Height=52};
+    private readonly Label status=new(){Dock=DockStyle.Top,Height=108};
     private readonly TextBox table=new(){Dock=DockStyle.Fill,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical};
     private readonly ComboBox target=new(){Width=125,DropDownStyle=ComboBoxStyle.DropDownList};
     private readonly ComboBox me=new(){Width=125,DropDownStyle=ComboBoxStyle.DropDownList};
@@ -50,25 +50,44 @@ internal sealed class ScoutLive : Form
     private ILiveDevice? device;
     private ScoutWire wire=new();
     private int room=1;
+    private readonly ScoutJournal journal=new();
+    private ScoutJournal.State state=ScoutJournal.State.시작;
+    private void Record(ScoutJournal.State step)
+    {
+        string counters;
+        lock(gate) counters=wire.Diagnostics();
+        journal.Add(step,room,counters);
+        if(journal.Failed && !status.Text.Contains("저장 실패")) status.Text+="\r\n진단 저장 실패 · 복사는 가능합니다.";
+    }
     internal ScoutLive()
     {
         Text="실시간 피해량 · 구버전 수신 규격 검증 · 자동 퇴장 없음";
-        ClientSize=new Size(810,470);
+        ClientSize=new Size(960,550);
         var bar=new FlowLayoutPanel{Dock=DockStyle.Top,AutoSize=true};
         var reset=new Button{Text="다음 방",AutoSize=true};
         var restart=new Button{Text="새 전투",AutoSize=true};
-        var copy=new Button{Text="결과 복사",AutoSize=true};
-        bar.Controls.AddRange([new Label{Text="대상",AutoSize=true},target,new Label{Text="본인",AutoSize=true},me,reset,restart,copy]);
+        var copy=new Button{Text="진단 결과 복사",AutoSize=true};
+        var folder=new Button{Text="진단 폴더 열기",AutoSize=true};
+        folder.Click+=(_,_)=>{
+            try
+            {
+                Directory.CreateDirectory(ScoutJournal.Folder);
+                Process.Start(new ProcessStartInfo(ScoutJournal.Folder){UseShellExecute=true});
+            }
+            catch(Exception ex){MessageBox.Show(ex.Message);}
+        };
+        bar.Controls.AddRange([new Label{Text="대상",AutoSize=true},target,new Label{Text="본인",AutoSize=true},me,reset,restart,copy,folder]);
         Controls.AddRange([table,party,status,bar,new Label{Dock=DockStyle.Bottom,Height=42,Text="오른쪽에서 본인을 포함한 파티 공격자만 체크하세요. 선택 전에는 모든 공격자가 표시됩니다.\r\n소환수 귀속과 보호막 구분은 미검증입니다. 방 이동 후 다음 방을 누르세요."}]);
         reset.Click+=(_,_)=>ClearRoom(room+1);
         restart.Click+=(_,_)=>ClearRoom(1);
-        copy.Click+=(_,_)=>{try{Clipboard.SetText(status.Text+Environment.NewLine+table.Text);}catch(Exception ex){MessageBox.Show(ex.Message);}};
-        clock.Tick+=(_,_)=>RefreshFeed();
-        Shown+=(_,_)=>{ClearRoom(1);clock.Start();};
-        FormClosed+=(_,_)=>{clock.Dispose();Disconnect();};
+        copy.Click+=(_,_)=>{try{Record(state);Clipboard.SetText(journal.Report);}catch(Exception ex){MessageBox.Show(ex.Message);}};
+        clock.Tick+=(_,_)=>{RefreshFeed();Record(state);};
+        Shown+=(_,_)=>{Record(state);RefreshFeed();Record(state);clock.Start();};
+        FormClosed+=(_,_)=>{clock.Dispose();Disconnect();Record(ScoutJournal.State.종료);};
     }
     private void ClearRoom(int number)
     {
+        Record(ScoutJournal.State.초기화);
         lock(gate)wire=new();
         room=number;
         target.Items.Clear();target.Items.Add("전체 대상");target.SelectedIndex=0;
@@ -105,7 +124,7 @@ internal sealed class ScoutLive : Form
         {
             var f=Game();
             if(current!=f) Disconnect();
-            if(f==null){table.Clear();status.Text="게임 연결 대기 · TCP 16000 수신 연결 없음";return;}
+            if(f==null){state=ScoutJournal.State.대기;table.Clear();status.Text="게임 연결 대기 · TCP 16000 수신 연결 없음";return;}
             if(device==null)
             {
                 var nic=NetworkInterface.GetAllNetworkInterfaces().First(n=>n.GetIPProperties().UnicastAddresses.Any(a=>a.Address.Equals(f.Local)));
@@ -117,12 +136,13 @@ internal sealed class ScoutLive : Form
                 device.OnPacketArrival+=Receive;
                 device.StartCapture();
             }
+            state=ScoutJournal.State.연결;
             Dictionary<(uint Actor,uint Target),long> snapshot;
             string summary;
             lock(gate)
             {
                 snapshot=new(wire.Damage);
-                summary=$"{room}방 · 수신 {wire.Bytes:N0} B · 타격 {wire.Hits} · 형식 오류 {wire.Invalid} · 수신 공백 {wire.Gaps}";
+                summary=$"연결 · {room}방 · {wire.Diagnostics()}";
                 if(wire.Hits==0)summary+=wire.Bytes==0?" · 수신 대기":" · 피해량 미검출";
             }
             foreach(var k in snapshot.Keys)
@@ -140,9 +160,10 @@ internal sealed class ScoutLive : Form
         }
         catch(Exception ex)
         {
+            state=ScoutJournal.State.오류;
             Disconnect();
             table.Clear();status.Text=ex.GetBaseException().Message;
-            if(ex is not InvalidOperationException){clock.Stop();status.Text="Npcap 설치 및 권한 확인 후 다시 열어 주세요. "+status.Text;}
+            if(ex is not InvalidOperationException){status.Text="Npcap 설치 및 권한 확인 후 다시 열어 주세요. "+status.Text;}
         }
     }
 }
