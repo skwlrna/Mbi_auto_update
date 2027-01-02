@@ -52,3 +52,15 @@ try
 }
 finally{dir.Delete(true);}
 Console.WriteLine("PASS diagnostic counters, split frame, private journal and copy fallback");
+var tmp=Path.GetTempFileName();
+try
+{
+    File.WriteAllText(tmp,"""{"format":"scouter-combat-export-v2","stats":{"totalDamage":6000000123,"hitCount":123,"combatTimeSec":30}}""");
+    var reference=ScoutReference.Open(tmp);
+    Check(reference.Damage==6000000123L&&reference.Hits==123&&reference.Seconds==30);
+    Check(reference.Dps>200000000&&reference.Compare(0,0).Contains((-6000000123L).ToString("N0")));
+    File.WriteAllText(tmp,"""{"format":"scouter-combat-export-v2","stats":{"totalDamage":-1,"hitCount":123,"combatTimeSec":30}}""");
+    try{ ScoutReference.Open(tmp);throw new Exception("negative accepted"); }catch(InvalidDataException){}
+    Console.WriteLine("PASS verified combat reference import and invalid total rejection");
+}
+finally{File.Delete(tmp);}

@@ -81,7 +81,7 @@ internal sealed class ScoutJournal
     private readonly string file;
     private readonly Queue<string> recent = new();
     internal bool Failed { get; private set; }
-    internal string Report => "MABI AUTO V3.3.93 · 최근 진단 기록\r\n"+string.Join("\r\n",recent);
+    internal string Report => "MABI AUTO V3.3.94 · 최근 진단 기록\r\n"+string.Join("\r\n",recent);
     internal ScoutJournal(string? directory=null)
     {
         file=Path.Combine(directory??Folder,$"Scout-{DateTime.Now:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.txt");
