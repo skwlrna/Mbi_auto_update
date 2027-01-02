@@ -9,6 +9,28 @@ static void Assert(bool condition, string message)
     Console.WriteLine("PASS " + message);
 }
 
+{
+    Assert(!new ScoutSettings().Enabled && new ScoutSettings().Preview, "scout disabled by default");
+    Assert(ScoutPolicy.Percent("51.2 %") == 51.2 && ScoutPolicy.Percent("101%") == null &&
+        ScoutPolicy.Percent("55") == null && ScoutPolicy.Percent("53% 82%") == null, "strict percent OCR");
+    var slow = new ScoutPolicy(50);
+    var quick = new ScoutPolicy(50);
+    var stale = new ScoutPolicy(50);
+    var reset = new ScoutPolicy(50);
+    var low = new ScoutPolicy(50);
+    var missing = new ScoutPolicy(50);
+    for(int t=0; t<=40000; t+=5000)
+    {
+        double hp = 100 - t/2000.0;
+        Assert(slow.Read(t, 50, hp, true) == (t==40000), "three samples after 30 seconds");
+        Assert(!quick.Read(t, 65, 100-t/600.0, true), "fast damage veto");
+        Assert(!stale.Read(t, 65, 100, true), "static overlay veto");
+        Assert(!reset.Read(t, 65, t==35000 ? 100 : hp, true), "new boss veto");
+        Assert(!low.Read(t, t==35000 ? 49 : 51, hp, true), "consecutive share required");
+        Assert(!missing.Read(t, 65, hp, t!=35000), "missing boss cancels");
+    }
+    Assert(quick.Locked && reset.Locked && missing.Locked, "do not rearm later rooms");
+}
 var priority = ProductionTimePriority.Default;
 priority.Validate();
 Assert(priority.ForTime(new TimeOnly(0, 59)) == ProductionPriority.Altering &&

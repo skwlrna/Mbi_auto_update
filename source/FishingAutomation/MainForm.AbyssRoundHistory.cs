@@ -33,6 +33,9 @@ public sealed partial class MainForm
             };
             seconds.ValueChanged += (_, _) => save.Text = "저장";
             bar.Controls.AddRange(new Control[] { new Label { Text = "어비스 제한시간(초) · 다음 실행부터", AutoSize = true, Padding = new Padding(0,5,0,0) }, seconds, save });
+            var scout = new Button { Text = "모비스카우터 설정", AutoSize = true };
+            scout.Click += (_, _) => ScoutSettings.Configure(dialog);
+            bar.Controls.Add(scout);
             dialog.Controls.Add(bar);
         }
         dialog.ShowDialog(this);

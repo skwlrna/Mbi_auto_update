@@ -160,7 +160,7 @@ internal sealed partial class ScenarioEngine
     // screen button. Two independent captures must agree before clicking.
     // A finished reward screen takes priority even after 10 minutes.
     private async Task<bool> ClickAbyssTimeoutLeaveControlAsync(
-        int waitSeconds, CancellationToken ct)
+        int waitSeconds, CancellationToken ct, bool early = false)
     {
         var wait = Stopwatch.StartNew();
         DetectionResult previous = DetectionResult.NotFound;
@@ -198,6 +198,7 @@ internal sealed partial class ScenarioEngine
                 target.Bounds.IntersectsWith(previous.Bounds))
             {
                 ct.ThrowIfCancellationRequested();
+                if (early) await ValidateScoutAsync(ct);
                 _input.ClickClientPoint(_hwnd, target.Center);
                 _abyssExitInProgress = true;
                 DiagnosticObserveClick("abyss_timeout_leave", target.Center);
@@ -230,10 +231,11 @@ internal sealed partial class ScenarioEngine
         return (await _detector.DetectAsync("abyss_exit_confirm_title", frame, ct)).Found;
     }
 
-    private async Task ExitAbyssAfterCombatTimeoutAsync(ScenarioStep step, CancellationToken ct)
+    private async Task ExitAbyssAfterCombatTimeoutAsync(ScenarioStep step, CancellationToken ct, bool early = false)
     {
+        if (early) await ValidateScoutAsync(ct);
         if (!_abyssCombatStartedAt.HasValue ||
-            Environment.TickCount64 - _abyssCombatStartedAt.Value < AbyssLimitSeconds * 1000L)
+            (!early && Environment.TickCount64 - _abyssCombatStartedAt.Value < AbyssLimitSeconds * 1000L))
             throw new InvalidOperationException("전투 제한시간 초과가 확인되지 않아 퇴장을 차단합니다.");
 
         if (string.IsNullOrWhiteSpace(step.TimeoutClickTarget) ||
@@ -252,7 +254,9 @@ internal sealed partial class ScenarioEngine
                     return;
                 }
                 if (await HandleAbyssLateClearAsync(probe, ct)) return;
-                if (await HasAbyssCombatEvidenceAsync(probe, ct))
+                bool fighting = await HasAbyssCombatEvidenceAsync(probe, ct);
+                if (early && !fighting) throw new ScoutVeto();
+                if (!early && fighting)
                 {
                     Log?.Invoke("[어비스] 제한시간 경계 전투 표시 확인 · 최대 12초 결과 재검사");
                     var grace = Stopwatch.StartNew();
@@ -280,7 +284,7 @@ internal sealed partial class ScenarioEngine
             }
 
             if (!await ClickAbyssTimeoutLeaveControlAsync(
-                step.TimeoutClickTargetWaitSeconds, ct)) return;
+                step.TimeoutClickTargetWaitSeconds, ct, early)) return;
             if (!await WaitForAbyssTimeoutExitDialogAsync(
                 step.TimeoutFollowupWaitSeconds, ct)) return;
 
@@ -333,12 +337,22 @@ internal sealed partial class ScenarioEngine
 
             // Only verified incomplete combat may reopen a confirmation once.
             if (!await ClickAbyssTimeoutLeaveControlAsync(
-                step.TimeoutClickTargetWaitSeconds, ct)) return;
+                step.TimeoutClickTargetWaitSeconds, ct, early)) return;
             if (!await WaitForAbyssTimeoutExitDialogAsync(
                 step.TimeoutFollowupWaitSeconds, ct)) return;
             ct.ThrowIfCancellationRequested();
             _hwnd = await ResolveRequiredGameWindowAsync(ct);
             NativeMethods.SetForegroundWindow(_hwnd);
+            if (early && !ScoutWindowValid())
+                throw new InvalidOperationException("조기 퇴장 중 창 변경 · 추가 입력 차단");
+            if (early && Environment.TickCount64 - _scoutApproved > 15000)
+            {
+                _input.TapScanCode(0x01, ct);
+                await Task.Delay(650, ct);
+                if (await IsAbyssTimeoutExitDialogVisibleAsync(ct))
+                    throw new InvalidOperationException("딜 지분 퇴장 확인창 취소 실패 · 안전 정지");
+                throw new ScoutVeto();
+            }
             Log?.Invoke("[어비스 타임아웃] 미완료 전투 + 퇴장 확인창 2프레임 -> Space 1회");
             _input.TapScanCode(0x39, ct);
             var confirmWait = Stopwatch.StartNew();
@@ -358,6 +372,7 @@ internal sealed partial class ScenarioEngine
                 throw new InvalidOperationException(
                     "확인창 Space 1회 후 8초간 팝업 유지 · Space 반복 없이 안전 정지");
 
+            _scoutExitPending = early;
             _timeoutFieldPending = true;
             _abyssCombatStartedAt = null;
             Log?.Invoke("[어비스] 강제 퇴장 확인창 소멸 2회 · 재퇴장 차단, 필드 확인 시작");
@@ -365,7 +380,8 @@ internal sealed partial class ScenarioEngine
             _timeoutFieldPending = false;
             ResetAbyssExitState();
             _abyssCombatStartedAt = null;
-            Log?.Invoke($"[어비스] 미완료 던전 강제 퇴장 및 밖 확인 -> {step.TimeoutRestartDelaySeconds}초 후 재시작");
+            if (early) Log?.Invoke("[스카우터] 1번방 조기 퇴장 · 필드 복귀 확인");
+            else Log?.Invoke($"[어비스] 미완료 던전 강제 퇴장 및 밖 확인 -> {step.TimeoutRestartDelaySeconds}초 후 재시작");
             await Task.Delay(TimeSpan.FromSeconds(Math.Max(0, step.TimeoutRestartDelaySeconds)), ct);
             throw new RestartCycleException();
         }

@@ -27,7 +27,8 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
     private void RecordScheduledOutsideExit(string source)
     {
         if (_stopAfterRound && _scheduledExitClicked) _roundStopExitVerified = true;
-        FinishAbyssReport(_timeoutFieldPending ? "시간 초과 퇴장" : "퇴장 확인");
+        FinishAbyssReport(_scoutExitPending ? "1번방 딜 지분 퇴장" : _timeoutFieldPending ? "시간 초과 퇴장" : "퇴장 확인");
+        _scoutExitPending = false;
         if (!_scheduledResultExit) return;
         _scheduledOutsideExitVerified = true;
         Log?.Invoke("[병행] 던전 밖 3프레임 검증 기록 확정 · " + source);
@@ -1310,6 +1311,19 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
                 if (!found.Found)
                 {
                     abyssClearConsecutive = 0;
+                    if (!AbyssClearPairedEvidencePending && await ScoutDecisionAsync(ct))
+                    {
+                        try
+                        {
+                            await ExitAbyssAfterCombatTimeoutAsync(step, ct, early: true);
+                            return;
+                        }
+                        catch (ScoutVeto)
+                        {
+                            Log?.Invoke("[스카우터] 최종 확인 불일치 · 조기 퇴장 취소");
+                            continue;
+                        }
+                    }
                     if (!AbyssClearPairedEvidencePending &&
                         await CheckMonitorsAsync(frame, ct, abyssPotionOnly: true))
                         continue;
@@ -2262,6 +2276,7 @@ internal sealed partial class ScenarioEngine : IScenarioRunner
 
     private async Task<Bitmap> CaptureGameWindowAsync(CancellationToken ct)
     {
+        if (IsAbyss) await ObserveScoutMatchAsync(ct);
         var frame = await CaptureScenarioFrameAsync(ct);
         if (!IsAbyss) return frame;
         bool reward;

@@ -70,6 +70,7 @@ internal sealed partial class ScenarioEngine
         if (!IsAbyss)
             return;
 
+        ResetScout();
         ResetAbyssExitState();
         _abyssCombatStartedAt = null;
         _abyssFalseResultCombatRecoveries = 0;
@@ -98,6 +99,7 @@ internal sealed partial class ScenarioEngine
                     $"어비스 상태 전이 차단: {previous} -> {next} · {reason}");
             }
 
+            if (next == AbyssFlowState.Reentering && previous != next) ResetScout();
             _abyssFlowState = next;
             if (next == AbyssFlowState.CombatClearWait && (previous == AbyssFlowState.Reentering || previous == AbyssFlowState.Recruiting))
             {
