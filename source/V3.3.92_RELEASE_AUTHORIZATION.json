@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "version": "V3.3.92",
+  "purpose": "live_damage_viewer",
+  "approvedBy": "user_direct_request_in_conversation",
+  "request": "배포해",
+  "scope": "사용자가 직접 여는 실시간 피해량 수신 창, 자동 퇴장 미연결",
+  "realGameTested": false,
+  "rollbackProvided": true,
+  "offlineRegressionRequired": true,
+  "mainCiRequired": true,
+  "postUpdateGameTestingPending": true,
+  "originalRequest": "배포해"
+}

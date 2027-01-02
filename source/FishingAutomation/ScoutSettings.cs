@@ -96,7 +96,30 @@ internal sealed class ScoutSettings
             };
         }
         var save=new Button {Text="저장",Left=460,Top=334,Width=110,Height=35};
-        dialog.Controls.Add(new Label{Left=20,Top=294,Width=560,Height=38,Text="30초 후 5초 간격으로 3번 연속 확인 · 체력 50% 이하 또는 빠른 처치 시 유지\n등록한 문구가 고정 파티에도 보이면 자동 퇴장을 사용하지 마세요."});
+        dialog.Controls.Add(new Label{Left=20,Top=294,Width=560,Height=38,Text="30초 후 1초마다 측정 시도 · 10초 유지 · 체력 50% 이하 또는 빠른 처치 시 유지\n등록한 문구가 고정 파티에도 보이면 자동 퇴장을 사용하지 마세요."});
+        var replay = new Button { Text="방별 전투 기록 대조 (JSONL)", Left=20, Top=334, Width=250, Height=35 };
+        dialog.Controls.Add(replay);
+        replay.Click += (_,_) =>
+        {
+            using var file = new OpenFileDialog { Filter="전투 기록|*.jsonl", Title="방별 누적 피해량 기록 열기" };
+            if (file.ShowDialog(dialog) != DialogResult.OK) return;
+            try
+            {
+                if (new FileInfo(file.FileName).Length > 4000000) throw new InvalidDataException("4MB 이하만 지원합니다.");
+                var combat = new ScoutCombat((int)threshold.Value);
+                var rows = new List<string>();
+                foreach (string line in File.ReadLines(file.FileName))
+                {
+                    var frame = JsonSerializer.Deserialize<ScoutFrame>(line) ?? throw new InvalidDataException();
+                    combat.Observe(frame);
+                    rows.Add($"{frame.Room}방  {frame.Ms/1000.0:F1}초   내 지분 {combat.Share:F2}%   체력 {frame.Hp}%   {combat.Status}");
+                }
+                using var report = new Form { Text="피해량 대조 · 기록 전용", ClientSize=new Size(660,450) };
+                report.Controls.Add(new TextBox { Multiline=true, ReadOnly=true, Dock=DockStyle.Fill, ScrollBars=ScrollBars.Both, WordWrap=false, Lines=rows.ToArray() });
+                report.ShowDialog(dialog);
+            }
+            catch (Exception ex) { MessageBox.Show(dialog, ex.Message); }
+        };
         dialog.Controls.Add(save);
         save.Click+=(_,_)=>{
             config.Enabled=enable.Checked; config.Preview=preview.Checked; config.Threshold=(int)threshold.Value;

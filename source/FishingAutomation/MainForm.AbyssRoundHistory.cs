@@ -36,6 +36,9 @@ public sealed partial class MainForm
             var scout = new Button { Text = "모비스카우터 설정", AutoSize = true };
             scout.Click += (_, _) => ScoutSettings.Configure(dialog);
             bar.Controls.Add(scout);
+            var live = new Button { Text = "실시간 피해량", AutoSize = true };
+            live.Click += (_, _) => { using var meter = new ScoutLive(); meter.ShowDialog(dialog); };
+            bar.Controls.Add(live);
             dialog.Controls.Add(bar);
         }
         dialog.ShowDialog(this);

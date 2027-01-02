@@ -18,6 +18,11 @@ internal static class Program
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        if (Environment.GetCommandLineArgs().Contains("--scout-live"))
+        {
+            Application.Run(new ScoutLive());
+            return;
+        }
         Application.Run(new MainForm());
     }
 
