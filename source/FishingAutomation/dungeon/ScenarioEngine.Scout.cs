@@ -74,12 +74,12 @@ internal sealed partial class ScenarioEngine
                 "[스카우터] 1번방 감시 · " + (_scout.Preview ? "기록 전용" : "조기 퇴장 사용"));
         }
         if (_scoutPolicy is not { Locked:false } policy || now < _scoutNext || _scoutApproved != 0) return false;
-        _scoutNext = now+5000;
+        _scoutNext = now+1000;
         try
         {
             var (share,hp) = await ReadScoutAsync(ct);
             bool ready = policy.Read(now-start,share,hp,share.HasValue && hp.HasValue);
-            Log?.Invoke($"[스카우터] {(now-start)/1000}초 · 기여 {share}% · 체력 {hp}% · {policy.Count}/3" +
+            Log?.Invoke($"[스카우터] {(now-start)/1000}초 · 기여 {share}% · 체력 {hp}% · 기준 유지 {policy.HeldMs/1000}/10초" +
                 (policy.Locked ? " · 이번 판 조기 퇴장 제외" : ""));
             if (!ready || hp == null || Environment.TickCount64-now>2500) return false;
             _scoutApproved = Environment.TickCount64;
